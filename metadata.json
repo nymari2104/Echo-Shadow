@@ -1,0 +1,6 @@
+{
+  "name": "Echo Shadow",
+  "description": "Echo: Your Shadow Is Late — A minimalist 2D turn-based time-paradox grid puzzle game where your past footsteps manifest as a delayed shadow.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

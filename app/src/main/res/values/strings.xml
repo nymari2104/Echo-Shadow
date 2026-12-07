@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">Echo Shadow</string>
+    <string name="game_title">ECHO</string>
+    <string name="game_subtitle">YOUR SHADOW IS LATE</string>
+    <string name="btn_restart">Restart</string>
+    <string name="btn_undo">Undo</string>
+    <string name="btn_levels">Levels</string>
+    <string name="btn_json_editor">JSON Schema</string>
+    <string name="btn_hint">Hint</string>
+    <string name="btn_next_level">Next Level</string>
+    <string name="btn_play_again">Replay Level</string>
+    <string name="btn_load_json">Load &amp; Play JSON</string>
+    <string name="btn_close">Close</string>
+    <string name="dpad_up">Climb Up</string>
+    <string name="dpad_down">Climb Down</string>
+    <string name="dpad_left">Move Left</string>
+    <string name="dpad_right">Move Right</string>
+    <string name="status_recording">RECORDING PAST</string>
+    <string name="status_playback">ECHO ACTIVE</string>
+    <string name="victory_title">ECHO SYNCHRONIZED</string>
+    <string name="defeat_paradox_direct">TIME PARADOX: DIRECT COLLISION</string>
+    <string name="defeat_paradox_swap">TIME PARADOX: PATH CROSSING</string>
+    <string name="defeat_abyss">LOST IN THE ABYSS</string>
+</resources>
