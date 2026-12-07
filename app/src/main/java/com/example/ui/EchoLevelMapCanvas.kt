@@ -14,11 +14,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.example.R
 import com.example.core.DiagonalTrackSpec
 import com.example.core.IsometricTrackGenerator
 import com.example.core.SideMonumentKind
@@ -26,8 +31,16 @@ import com.example.core.SideMonumentProp
 import com.example.core.TrackAxis
 import com.example.core.TrackLinkStyle
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+
+private data class MapSpriteSpec(
+    val image: ImageBitmap,
+    val anchorX: Float,
+    val anchorY: Float,
+    val diamondRxFrac: Float
+)
 
 private sealed interface DepthDrawable {
     val sortY: Float
@@ -49,17 +62,29 @@ private sealed interface DepthDrawable {
         val alpha: Float,
         override val sortY: Float
     ) : DepthDrawable
+
+    data class PathLink(
+        val fromIndex: Int,
+        val p1: Offset,
+        val p2: Offset,
+        val edgeHalf: Offset,
+        val avgRx: Float,
+        val style: TrackLinkStyle,
+        val isCleared: Boolean,
+        val isLeadingToSelected: Boolean,
+        val alpha: Float,
+        override val sortY: Float
+    ) : DepthDrawable
 }
 
 /**
- * Unified 6-Layer True 30° Isometric 2.5D Progression Track Canvas:
- * 1. Deep midnight-navy/cosmos volumetric mist & starlight dust
- * 2. Procedural 30° isometric flank architecture (Victorian clocktowers + steel scaffolding for W1;
- *    floating obsidian monoliths + quantum portals for W2) drifting at 0.18x parallax
- * 3. Edge-to-edge 3D extruded staircases, glowing holographic bridges & warm energy beams
- * 4. Back-to-front depth-sorted chunky pillars (or floating crystal shards) + Echo Beacon & Terrace props
- * 5. High-contrast left-lit / right-shaded architectural fluting & downward cap light-wash
- * 6. Floating Hero Echo Cubes, Emerald Checkmarks & Luminous Violet Neon Padlocks synced with dual-end fade
+ * Hybrid Painted + Real-Time VFX 2.5D Isometric Progression Track Canvas:
+ * 1. Overscanned painted World 1 (clocktowers & abyss mist) / World 2 (cosmic portal islands)
+ *    backdrop with parallax drift & live quantum portal resonance
+ * 2. Depth-sorted pathways: glowing neon energy beams, holographic bridges & 3D staircases
+ * 3. Calibrated painted 2.5D isometric fluted columns (World 1) & faceted obsidian crystal
+ *    islands (World 2) with dynamic radial glow halos & animated isometric echo rings
+ * 4. Painted 3D glowing Player/Shadow Hero Cubes, Emerald Checkmarks & Violet Neon Padlocks
  */
 @Composable
 internal fun EchoLevelMapCanvas(
@@ -72,6 +97,36 @@ internal fun EchoLevelMapCanvas(
     shakeOffsetPx: Float,
     modifier: Modifier = Modifier
 ) {
+    // Load painted 2.5D sprites & backdrops compiled in drawable-nodpi/
+    val bgWorld1 = ImageBitmap.imageResource(R.drawable.bg_level_map_w1)
+    val bgWorld2 = ImageBitmap.imageResource(R.drawable.bg_level_map_w2)
+
+    val w1PillarCompleted = ImageBitmap.imageResource(R.drawable.sprite_w1_pillar_completed)
+    val w1PillarSelected = ImageBitmap.imageResource(R.drawable.sprite_w1_pillar_selected)
+    val w1PillarLocked = ImageBitmap.imageResource(R.drawable.sprite_w1_pillar_locked)
+    val w1BeaconProp = ImageBitmap.imageResource(R.drawable.sprite_w1_beacon_prop)
+    val w1TerraceProp = ImageBitmap.imageResource(R.drawable.sprite_w1_terrace_prop)
+
+    val w2ShardCompleted = ImageBitmap.imageResource(R.drawable.sprite_w2_shard_completed)
+    val w2ShardSelected = ImageBitmap.imageResource(R.drawable.sprite_w2_shard_selected)
+    val w2ShardLocked = ImageBitmap.imageResource(R.drawable.sprite_w2_shard_locked)
+
+    val crestPlayerCube = ImageBitmap.imageResource(R.drawable.sprite_crest_player_cube)
+    val crestShadowCube = ImageBitmap.imageResource(R.drawable.sprite_crest_shadow_cube)
+    val crestCheck = ImageBitmap.imageResource(R.drawable.sprite_crest_check)
+    val crestLock = ImageBitmap.imageResource(R.drawable.sprite_crest_lock)
+
+    // Calibrated normalized diamond anchor coordinates from sprite QA
+    val w1CompletedSpec = MapSpriteSpec(w1PillarCompleted, anchorX = 0.5010f, anchorY = 0.1395f, diamondRxFrac = 0.4239f)
+    val w1SelectedSpec = MapSpriteSpec(w1PillarSelected, anchorX = 0.5010f, anchorY = 0.1395f, diamondRxFrac = 0.4239f)
+    val w1LockedSpec = MapSpriteSpec(w1PillarLocked, anchorX = 0.5010f, anchorY = 0.1395f, diamondRxFrac = 0.4239f)
+    val w1BeaconSpec = MapSpriteSpec(w1BeaconProp, anchorX = 0.5010f, anchorY = 0.2803f, diamondRxFrac = 0.4239f)
+    val w1TerraceSpec = MapSpriteSpec(w1TerraceProp, anchorX = 0.5010f, anchorY = 0.1395f, diamondRxFrac = 0.4239f)
+
+    val w2CompletedSpec = MapSpriteSpec(w2ShardCompleted, anchorX = 0.5000f, anchorY = 0.2400f, diamondRxFrac = 0.4200f)
+    val w2SelectedSpec = MapSpriteSpec(w2ShardSelected, anchorX = 0.5000f, anchorY = 0.2400f, diamondRxFrac = 0.4200f)
+    val w2LockedSpec = MapSpriteSpec(w2ShardLocked, anchorX = 0.5000f, anchorY = 0.2400f, diamondRxFrac = 0.4200f)
+
     val infiniteTransition = rememberInfiniteTransition(label = "diagonalTrackAnim")
     val flowPhase by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -107,12 +162,12 @@ internal fun EchoLevelMapCanvas(
         if (w <= 4f || h <= 4f || renderedNodes.isEmpty()) return@Canvas
 
         val aspect = w / h
-        // Proportional chunky architectural diamond size (NO raw-px ceiling clamp!)
-        val baseRx = minOf(w * 0.052f, h * 0.106f)
+        val baseRx = minOf(w * 0.043f, h * 0.086f)
 
-        // LAYER 1 & 2: Procedural 30° Isometric World Backdrop + Volumetric Mist + Ambient Dust
+        // LAYER 1 & 2: Painted 2.5D Isometric World Backdrop + Live Ambient Starlight Particles
         drawIsometricWorldBackdrop(
             worldId = worldId,
+            backdropBitmap = if (worldId == 2) bgWorld2 else bgWorld1,
             scrollFraction = scrollFraction,
             flowPhase = flowPhase
         )
@@ -130,8 +185,9 @@ internal fun EchoLevelMapCanvas(
         }
         val nodeRadiiX = renderedNodes.map { node -> baseRx * node.projected.perspectiveScale }
 
-        // Build unified depth-sorted draw list combining level pillars & side monuments
-        val drawables = ArrayList<DepthDrawable>(renderedNodes.size + track.sideMonuments.size)
+        val drawables = ArrayList<DepthDrawable>(renderedNodes.size * 2 + track.sideMonuments.size)
+
+        // Collect visible level nodes
         renderedNodes.forEachIndexed { idx, node ->
             if (node.projected.edgeAlpha > 0.015f) {
                 val c = nodeCenters[idx]
@@ -148,7 +204,57 @@ internal fun EchoLevelMapCanvas(
             }
         }
 
-        val visibleMonuments = ArrayList<DepthDrawable.SideMonument>()
+        // Collect connecting path links ordered cleanly in depth between adjacent nodes
+        for (i in 0 until renderedNodes.size - 1) {
+            val fromNode = renderedNodes[i]
+            val toNode = renderedNodes[i + 1]
+            val linkAlpha = sqrt((fromNode.projected.edgeAlpha * toNode.projected.edgeAlpha).coerceAtLeast(0f))
+            if (linkAlpha <= 0.015f) continue
+
+            val rx1 = nodeRadiiX[i]
+            val ry1 = rx1 * IsometricTrackGenerator.ISO_Y_RATIO
+            val rx2 = nodeRadiiX[i + 1]
+            val ry2 = rx2 * IsometricTrackGenerator.ISO_Y_RATIO
+            val axis = toNode.stepAxisFromPrev
+            val c1 = nodeCenters[i]
+            val c2 = nodeCenters[i + 1]
+            val p1 = diamondEdgeMidpoint(c1, rx1, ry1, axis, outgoing = true)
+            val p2 = diamondEdgeMidpoint(c2, rx2, ry2, axis, outgoing = false)
+            val avgRx = (rx1 + rx2) * 0.5f
+            val avgRy = avgRx * IsometricTrackGenerator.ISO_Y_RATIO
+            val edgeHalf = diamondEdgeHalfVector(avgRx, avgRy, axis, widthRatio = 0.34f)
+
+            val isClearedLink = fromNode.state == MapNodeVisualState.COMPLETED &&
+                toNode.state != MapNodeVisualState.LOCKED
+            val isLeadingToSelected = (fromNode.state == MapNodeVisualState.COMPLETED && toNode.state == MapNodeVisualState.SELECTED) ||
+                (fromNode.state == MapNodeVisualState.SELECTED && toNode.state != MapNodeVisualState.LOCKED)
+
+            // Beams & holo bridges sit cleanly behind both diamond caps; staircases interleave between far and near
+            val farY = minOf(c1.y, c2.y)
+            val nearY = maxOf(c1.y, c2.y)
+            val linkSortY = if (toNode.linkFromPrev == TrackLinkStyle.STAIRCASE) {
+                farY + (nearY - farY) * 0.32f
+            } else {
+                farY - 1f
+            }
+
+            drawables.add(
+                DepthDrawable.PathLink(
+                    fromIndex = i,
+                    p1 = p1,
+                    p2 = p2,
+                    edgeHalf = edgeHalf,
+                    avgRx = avgRx,
+                    style = toNode.linkFromPrev,
+                    isCleared = isClearedLink,
+                    isLeadingToSelected = isLeadingToSelected,
+                    alpha = linkAlpha,
+                    sortY = linkSortY
+                )
+            )
+        }
+
+        // Collect World 1 scenic milestone side monuments
         if (worldId == 1) {
             track.sideMonuments.forEach { prop ->
                 val anchorNode = renderedNodes.getOrNull(prop.anchorNodeIndex) ?: return@forEach
@@ -166,199 +272,302 @@ internal fun EchoLevelMapCanvas(
                 if (alpha > 0.02f) {
                     val c = Offset(w * proj.xFraction, h * proj.yFraction)
                     val mRx = baseRx * proj.perspectiveScale * 0.88f
-                    val item = DepthDrawable.SideMonument(
-                        prop = prop,
-                        center = c,
-                        anchorCenter = anchorCenter,
-                        rx = mRx,
-                        anchorRx = anchorRx,
-                        alpha = alpha,
-                        sortY = c.y
+                    drawables.add(
+                        DepthDrawable.SideMonument(
+                            prop = prop,
+                            center = c,
+                            anchorCenter = anchorCenter,
+                            rx = mRx,
+                            anchorRx = anchorRx,
+                            alpha = alpha,
+                            sortY = c.y
+                        )
                     )
-                    visibleMonuments.add(item)
-                    drawables.add(item)
                 }
             }
         }
 
-        // LAYER 3: Edge-to-Edge Connecting Pathways (drawn cleanly behind foreground caps)
-        for (i in 0 until renderedNodes.size - 1) {
-            val fromNode = renderedNodes[i]
-            val toNode = renderedNodes[i + 1]
-            val linkAlpha = sqrt((fromNode.projected.edgeAlpha * toNode.projected.edgeAlpha).coerceAtLeast(0f))
-            if (linkAlpha <= 0.015f) continue
-
-            val rx1 = nodeRadiiX[i]
-            val ry1 = rx1 * IsometricTrackGenerator.ISO_Y_RATIO
-            val rx2 = nodeRadiiX[i + 1]
-            val ry2 = rx2 * IsometricTrackGenerator.ISO_Y_RATIO
-            val axis = toNode.stepAxisFromPrev
-            val p1 = diamondEdgeMidpoint(nodeCenters[i], rx1, ry1, axis, outgoing = true)
-            val p2 = diamondEdgeMidpoint(nodeCenters[i + 1], rx2, ry2, axis, outgoing = false)
-            val avgRx = (rx1 + rx2) * 0.5f
-            val avgRy = avgRx * IsometricTrackGenerator.ISO_Y_RATIO
-            val edgeHalf = diamondEdgeHalfVector(avgRx, avgRy, axis, widthRatio = 0.34f)
-
-            val isClearedLink = fromNode.state == MapNodeVisualState.COMPLETED &&
-                toNode.state != MapNodeVisualState.LOCKED
-            val isLeadingToSelected = (fromNode.state == MapNodeVisualState.COMPLETED && toNode.state == MapNodeVisualState.SELECTED) ||
-                (fromNode.state == MapNodeVisualState.SELECTED && toNode.state != MapNodeVisualState.LOCKED)
-
-            if (worldId == 2) {
-                drawWorld2PathLink(
-                    p1 = p1,
-                    p2 = p2,
-                    edgeHalf = edgeHalf,
-                    avgRx = avgRx,
-                    style = toNode.linkFromPrev,
-                    isCleared = isClearedLink,
-                    isLeadingToSelected = isLeadingToSelected,
-                    flowPhase = flowPhase,
-                    linkIndex = i,
-                    alpha = linkAlpha
-                )
-            } else {
-                drawWorld1PathLink(
-                    p1 = p1,
-                    p2 = p2,
-                    edgeHalf = edgeHalf,
-                    avgRx = avgRx,
-                    style = toNode.linkFromPrev,
-                    isCleared = isClearedLink,
-                    isLeadingToSelected = isLeadingToSelected,
-                    flowPhase = flowPhase,
-                    linkIndex = i,
-                    alpha = linkAlpha
-                )
-            }
-        }
-
-        // Draw upper Echo Beacon staircases BEFORE foreground pillars so anchor caps overlap cleanly
-        visibleMonuments.filter { it.prop.kind == SideMonumentKind.ECHO_BEACON }.forEach { m ->
-            val mRy = m.rx * IsometricTrackGenerator.ISO_Y_RATIO
-            val aRy = m.anchorRx * IsometricTrackGenerator.ISO_Y_RATIO
-            val avgRx = (m.rx + m.anchorRx) * 0.5f
-            val avgRy = avgRx * IsometricTrackGenerator.ISO_Y_RATIO
-            val pBeacon = diamondEdgeMidpoint(m.center, m.rx, mRy, TrackAxis.AXIS_B_UP_LEFT, outgoing = false)
-            val pAnchor = diamondEdgeMidpoint(m.anchorCenter, m.anchorRx, aRy, TrackAxis.AXIS_B_UP_LEFT, outgoing = true)
-            drawIsoStaircase3DAlpha(
-                p1 = pBeacon,
-                p2 = pAnchor,
-                edgeHalf = diamondEdgeHalfVector(avgRx, avgRy, TrackAxis.AXIS_B_UP_LEFT, widthRatio = 0.34f),
-                avgRx = avgRx,
-                treadColor = Color(0xFF9BBBE0),
-                riserColor = Color(0xFF1F324D),
-                railColor = Color(0xFFD2E8FF),
-                stringerColor = Color(0xFF101D30),
-                alpha = m.alpha
-            )
-        }
-
-        // LAYER 4 & 5: Unified Back-to-Front Painter's Algorithm Sort (smaller Y drawn first!)
+        // LAYER 3–6: Unified Back-to-Front Painter's Algorithm Sort (smaller Y drawn first!)
         drawables.sortBy { it.sortY }
         drawables.forEach { item ->
             when (item) {
+                is DepthDrawable.PathLink -> {
+                    if (worldId == 2) {
+                        drawWorld2PathLink(
+                            p1 = item.p1,
+                            p2 = item.p2,
+                            edgeHalf = item.edgeHalf,
+                            avgRx = item.avgRx,
+                            style = item.style,
+                            isCleared = item.isCleared,
+                            isLeadingToSelected = item.isLeadingToSelected,
+                            flowPhase = flowPhase,
+                            linkIndex = item.fromIndex,
+                            alpha = item.alpha
+                        )
+                    } else {
+                        drawWorld1PathLink(
+                            p1 = item.p1,
+                            p2 = item.p2,
+                            edgeHalf = item.edgeHalf,
+                            avgRx = item.avgRx,
+                            style = item.style,
+                            isCleared = item.isCleared,
+                            isLeadingToSelected = item.isLeadingToSelected,
+                            flowPhase = flowPhase,
+                            linkIndex = item.fromIndex,
+                            alpha = item.alpha
+                        )
+                    }
+                }
+
                 is DepthDrawable.SideMonument -> {
                     when (item.prop.kind) {
                         SideMonumentKind.ECHO_BEACON -> {
-                            drawEchoBeaconPillarAlpha(
+                            val beaconPulse = 0.5f + 0.5f * sin((floatPhase * 2f * PI).toDouble()).toFloat()
+                            val cubeGlowCenter = Offset(item.center.x, item.center.y - item.rx * 0.56f * 1.46f)
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    0.0f to Color(0xFF42F0FF).copy(alpha = (0.36f + beaconPulse * 0.14f) * item.alpha),
+                                    0.5f to Color(0xFF1EC8FF).copy(alpha = 0.12f * item.alpha),
+                                    1.0f to Color.Transparent,
+                                    center = cubeGlowCenter,
+                                    radius = item.rx * 1.8f
+                                ),
+                                center = cubeGlowCenter,
+                                radius = item.rx * 1.8f
+                            )
+                            drawAnchoredMapSprite(
+                                spec = w1BeaconSpec,
                                 center = item.center,
-                                canvasHeight = h,
                                 rx = item.rx,
-                                floatPhase = floatPhase,
+                                alpha = item.alpha
+                            )
+                            // Staircase attaches cleanly from Echo Beacon's front-right edge down to milestone pillar
+                            val mRy = item.rx * IsometricTrackGenerator.ISO_Y_RATIO
+                            val aRy = item.anchorRx * IsometricTrackGenerator.ISO_Y_RATIO
+                            val avgRx = (item.rx + item.anchorRx) * 0.5f
+                            val avgRy = avgRx * IsometricTrackGenerator.ISO_Y_RATIO
+                            val pBeacon = diamondEdgeMidpoint(item.center, item.rx, mRy, TrackAxis.AXIS_B_UP_LEFT, outgoing = false)
+                            val pAnchor = diamondEdgeMidpoint(item.anchorCenter, item.anchorRx, aRy, TrackAxis.AXIS_B_UP_LEFT, outgoing = true)
+                            drawIsoStaircase3DAlpha(
+                                p1 = pBeacon,
+                                p2 = pAnchor,
+                                edgeHalf = diamondEdgeHalfVector(avgRx, avgRy, TrackAxis.AXIS_B_UP_LEFT, widthRatio = 0.34f),
+                                avgRx = avgRx,
+                                treadColor = Color(0xFF9EBBE0),
+                                riserColor = Color(0xFF1E304A),
+                                railColor = Color(0xFFD6EAFF),
+                                stringerColor = Color(0xFF0E192B),
                                 alpha = item.alpha
                             )
                         }
+
                         SideMonumentKind.LOWER_TERRACE -> {
-                            // Draw steep descending 3D staircase from milestone anchor down to foreground terrace
                             val mRy = item.rx * IsometricTrackGenerator.ISO_Y_RATIO
                             val aRy = item.anchorRx * IsometricTrackGenerator.ISO_Y_RATIO
                             val avgRx = (item.rx + item.anchorRx) * 0.5f
                             val avgRy = avgRx * IsometricTrackGenerator.ISO_Y_RATIO
                             val pAnchor = diamondEdgeMidpoint(item.anchorCenter, item.anchorRx, aRy, TrackAxis.AXIS_B_DOWN_RIGHT, outgoing = true)
                             val pTerrace = diamondEdgeMidpoint(item.center, item.rx, mRy, TrackAxis.AXIS_B_DOWN_RIGHT, outgoing = false)
+
+                            drawAnchoredMapSprite(
+                                spec = w1TerraceSpec,
+                                center = item.center,
+                                rx = item.rx,
+                                alpha = item.alpha
+                            )
+                            // Staircase lands cleanly onto the terrace's upper diamond deck
                             drawIsoStaircase3DAlpha(
                                 p1 = pAnchor,
                                 p2 = pTerrace,
                                 edgeHalf = diamondEdgeHalfVector(avgRx, avgRy, TrackAxis.AXIS_B_DOWN_RIGHT, widthRatio = 0.34f),
                                 avgRx = avgRx,
-                                treadColor = Color(0xFF91B0D4),
+                                treadColor = Color(0xFF93B2D6),
                                 riserColor = Color(0xFF1B2C45),
-                                railColor = Color(0xFFC5DFF7),
+                                railColor = Color(0xFFC7E1F9),
                                 stringerColor = Color(0xFF0E192B),
-                                alpha = item.alpha
-                            )
-                            drawLowerTerracePillarAlpha(
-                                center = item.center,
-                                canvasHeight = h,
-                                rx = item.rx,
                                 alpha = item.alpha
                             )
                         }
                     }
                 }
+
                 is DepthDrawable.LevelPillar -> {
                     val node = item.node
                     val alpha = node.projected.edgeAlpha
-                    if (worldId == 2) {
-                        drawWorld2FacetedShardNode(
-                            center = item.center,
-                            rx = item.rx,
-                            ry = item.ry,
-                            state = node.state,
-                            pulsePhase = pulsePhase,
-                            floatPhase = floatPhase,
-                            seed = node.indexInWorld,
-                            alpha = alpha
-                        )
+
+                    // Dynamic radial halo beneath active/completed caps
+                    if (node.state == MapNodeVisualState.SELECTED || node.state == MapNodeVisualState.COMPLETED) {
+                        val haloCol = when {
+                            worldId == 2 && node.state == MapNodeVisualState.SELECTED -> Color(0xFFFFC857)
+                            worldId == 2 -> Color(0xFF2CE8FF)
+                            node.state == MapNodeVisualState.SELECTED -> Color(0xFF2CE8FF)
+                            else -> Color(0xFF1CF2CC)
+                        }
+                        val haloR = item.rx * (if (node.state == MapNodeVisualState.SELECTED) 2.45f else 1.85f)
+                        scale(scaleX = 1f, scaleY = 0.62f, pivot = item.center) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    0.0f to haloCol.copy(alpha = (if (node.state == MapNodeVisualState.SELECTED) 0.56f else 0.34f) * alpha),
+                                    0.50f to haloCol.copy(alpha = 0.16f * alpha),
+                                    1.0f to Color.Transparent,
+                                    center = item.center,
+                                    radius = haloR
+                                ),
+                                center = item.center,
+                                radius = haloR
+                            )
+                        }
+                    }
+
+                    // Painted 2.5D Pillar / Crystal Shard Sprite
+                    val spriteSpec = if (worldId == 2) {
+                        when (node.state) {
+                            MapNodeVisualState.SELECTED -> w2SelectedSpec
+                            MapNodeVisualState.COMPLETED -> w2CompletedSpec
+                            MapNodeVisualState.UNLOCKED, MapNodeVisualState.LOCKED -> w2LockedSpec
+                        }
                     } else {
-                        drawWorld1FlutedColumnNode(
+                        when (node.state) {
+                            MapNodeVisualState.SELECTED -> w1SelectedSpec
+                            MapNodeVisualState.COMPLETED -> w1CompletedSpec
+                            MapNodeVisualState.UNLOCKED, MapNodeVisualState.LOCKED -> w1LockedSpec
+                        }
+                    }
+                    drawAnchoredMapSprite(
+                        spec = spriteSpec,
+                        center = item.center,
+                        rx = item.rx,
+                        alpha = alpha
+                    )
+
+                    // Optional crisp steel vertical ladder along World 1 milestone column shaft
+                    if (worldId == 1 && node.hasVerticalLadder) {
+                        drawColumnVerticalLadderAlpha(
                             center = item.center,
-                            canvasHeight = h,
                             rx = item.rx,
                             ry = item.ry,
-                            state = node.state,
-                            pulsePhase = pulsePhase,
-                            hasVerticalLadder = node.hasVerticalLadder,
+                            canvasHeight = h,
+                            tint = if (node.state == MapNodeVisualState.SELECTED) Color(0xFF9DF6FF) else Color(0xFF7B98C2),
                             alpha = alpha
                         )
                     }
 
-                    // LAYER 6: Floating State Crests (Hero Cubes / Emerald Checkmark / Violet Neon Padlock)
+                    // Crisp luminous rim accent for playable UNLOCKED (non-selected) nodes so they distinguish from LOCKED
+                    if (node.state == MapNodeVisualState.UNLOCKED) {
+                        val rimAccent = if (worldId == 2) Color(0xFFFFD875) else Color(0xFF4BEBFF)
+                        drawPath(
+                            path = createIsoDiamond(item.center, item.rx * 0.99f, item.ry * 0.99f),
+                            color = rimAccent.copy(alpha = 0.85f * alpha),
+                            style = Stroke(width = (item.rx * 0.044f).coerceAtLeast(1.6f))
+                        )
+                    }
+
+                    // Animated expanding isometric echo ring on Selected node
+                    if (node.state == MapNodeVisualState.SELECTED) {
+                        val expand = 1.08f + pulsePhase * 0.56f
+                        val ringAlpha = (1f - pulsePhase).coerceIn(0f, 1f) * 0.88f * alpha
+                        val ringCol = if (worldId == 2) Color(0xFFFFE28A) else Color(0xFF8CFAFF)
+                        drawPath(
+                            path = createIsoDiamond(item.center, item.rx * expand, item.ry * expand),
+                            color = ringCol.copy(alpha = ringAlpha),
+                            style = Stroke(width = (item.rx * 0.045f).coerceAtLeast(1.8f))
+                        )
+                    }
+
+                    // LAYER 6: Floating Painted State Crests (Hero Cubes / Checkmark / Padlock)
                     when (node.state) {
                         MapNodeVisualState.SELECTED -> {
                             val hover = sin((floatPhase * 2f * PI).toDouble()).toFloat() * (item.ry * 0.14f)
-                            drawHeroCubesAlpha(
-                                center = item.center,
-                                rx = item.rx,
-                                ry = item.ry,
-                                hoverOffset = hover,
-                                worldId = worldId,
+                            val playerPos = Offset(item.center.x - item.rx * 0.24f, item.center.y - item.ry * 1.38f + hover)
+                            val shadowPos = Offset(item.center.x + item.rx * 0.28f, item.center.y - item.ry * 1.62f - hover * 0.72f)
+                            val auraTint = if (worldId == 2) Color(0xFFFFD166) else Color(0xFF3BF4FF)
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(auraTint.copy(alpha = 0.42f * alpha), Color.Transparent),
+                                    center = Offset(item.center.x, item.center.y - item.ry * 1.45f),
+                                    radius = item.rx * 1.30f
+                                ),
+                                center = Offset(item.center.x, item.center.y - item.ry * 1.45f),
+                                radius = item.rx * 1.30f
+                            )
+                            drawCenteredCrestSprite(
+                                image = crestShadowCube,
+                                center = shadowPos,
+                                sizePx = item.rx * 0.80f,
+                                alpha = alpha
+                            )
+                            drawCenteredCrestSprite(
+                                image = crestPlayerCube,
+                                center = playerPos,
+                                sizePx = item.rx * 0.88f,
                                 alpha = alpha
                             )
                         }
+
                         MapNodeVisualState.COMPLETED -> {
-                            drawCheckmarkAlpha(
-                                center = Offset(item.center.x, item.center.y - item.ry * 1.46f),
-                                scalePx = item.rx * 0.28f,
-                                tint = if (worldId == 2) Color(0xFF3DF7DF) else Color(0xFF35F5CE),
-                                alpha = alpha
-                            )
-                        }
-                        MapNodeVisualState.LOCKED -> {
-                            drawNeonPadlockAlpha(
+                            drawCenteredCrestSprite(
+                                image = crestCheck,
                                 center = Offset(item.center.x, item.center.y - item.ry * 1.48f),
-                                scalePx = item.rx * 0.29f,
-                                tint = Color(0xFFC878FF),
+                                sizePx = item.rx * 0.84f,
                                 alpha = alpha
                             )
                         }
+
+                        MapNodeVisualState.LOCKED -> {
+                            drawCenteredCrestSprite(
+                                image = crestLock,
+                                center = Offset(item.center.x, item.center.y - item.ry * 1.50f),
+                                sizePx = item.rx * 0.90f,
+                                alpha = alpha
+                            )
+                        }
+
                         MapNodeVisualState.UNLOCKED -> Unit
                     }
                 }
             }
         }
     }
+}
+
+private fun DrawScope.drawAnchoredMapSprite(
+    spec: MapSpriteSpec,
+    center: Offset,
+    rx: Float,
+    alpha: Float,
+    extraScale: Float = 1f
+) {
+    if (alpha <= 0.015f) return
+    val dstW = (rx / spec.diamondRxFrac) * extraScale
+    val dstH = dstW * (spec.image.height.toFloat() / spec.image.width.toFloat())
+    val dstLeft = center.x - dstW * spec.anchorX
+    val dstTop = center.y - dstH * spec.anchorY
+    drawImage(
+        image = spec.image,
+        dstOffset = IntOffset(dstLeft.roundToInt(), dstTop.roundToInt()),
+        dstSize = IntSize(dstW.roundToInt().coerceAtLeast(1), dstH.roundToInt().coerceAtLeast(1)),
+        alpha = alpha.coerceIn(0f, 1f),
+        filterQuality = FilterQuality.High
+    )
+}
+
+private fun DrawScope.drawCenteredCrestSprite(
+    image: ImageBitmap,
+    center: Offset,
+    sizePx: Float,
+    alpha: Float
+) {
+    if (alpha <= 0.015f || sizePx < 2f) return
+    val half = sizePx * 0.5f
+    drawImage(
+        image = image,
+        dstOffset = IntOffset((center.x - half).roundToInt(), (center.y - half).roundToInt()),
+        dstSize = IntSize(sizePx.roundToInt().coerceAtLeast(1), sizePx.roundToInt().coerceAtLeast(1)),
+        alpha = alpha.coerceIn(0f, 1f),
+        filterQuality = FilterQuality.High
+    )
 }
 
 private fun DrawScope.drawWorld1PathLink(
@@ -385,6 +594,7 @@ private fun DrawScope.drawWorld1PathLink(
                 alpha = alpha * (if (isCleared) 1.0f else 0.86f)
             )
         }
+
         TrackLinkStyle.STAIRCASE -> {
             drawIsoStaircase3DAlpha(
                 p1 = p1,
@@ -392,33 +602,34 @@ private fun DrawScope.drawWorld1PathLink(
                 edgeHalf = edgeHalf,
                 avgRx = avgRx,
                 treadColor = if (isCleared) Color(0xFF6DF7EE) else Color(0xFF7C95BA),
-                riserColor = if (isCleared) Color(0xFF154257) else Color(0xFF202E47),
+                riserColor = if (isCleared) Color(0xFF154257) else Color(0xFF1F2D45),
                 railColor = if (isCleared) Color(0xFFB5FFFF) else Color(0xFF9EB6DB),
-                stringerColor = Color(0xFF0E1728),
+                stringerColor = Color(0xFF0C1524),
                 alpha = alpha,
                 glowTint = if (isCleared) Color(0xFF2CE8FF) else null
             )
         }
+
         TrackLinkStyle.ENERGY_BEAM -> {
             val beamCol = when {
                 isLeadingToSelected -> Color(0xFFFFD166)
                 isCleared -> Color(0xFF3EF7E4)
                 else -> Color(0xFF6F8EB8)
             }
-            val glowStroke = avgRx * 0.24f
-            val coreStroke = avgRx * (if (isCleared || isLeadingToSelected) 0.088f else 0.052f)
+            val glowStroke = avgRx * 0.30f
+            val coreStroke = avgRx * (if (isCleared || isLeadingToSelected) 0.095f else 0.055f)
             if (isCleared || isLeadingToSelected) {
-                drawLine(beamCol.copy(alpha = 0.34f * alpha), p1, p2, strokeWidth = glowStroke, cap = StrokeCap.Round)
+                drawLine(beamCol.copy(alpha = 0.42f * alpha), p1, p2, strokeWidth = glowStroke, cap = StrokeCap.Round)
             }
             drawLine(
-                color = beamCol.copy(alpha = (if (isCleared || isLeadingToSelected) 0.96f else 0.56f) * alpha),
+                color = beamCol.copy(alpha = (if (isCleared || isLeadingToSelected) 0.98f else 0.58f) * alpha),
                 start = p1,
                 end = p2,
                 strokeWidth = coreStroke,
                 cap = StrokeCap.Round
             )
             if (isCleared || isLeadingToSelected) {
-                drawLine(Color.White.copy(alpha = 0.72f * alpha), p1, p2, strokeWidth = coreStroke * 0.40f, cap = StrokeCap.Round)
+                drawLine(Color.White.copy(alpha = 0.80f * alpha), p1, p2, strokeWidth = coreStroke * 0.42f, cap = StrokeCap.Round)
             }
         }
     }
@@ -427,8 +638,8 @@ private fun DrawScope.drawWorld1PathLink(
         val t = (flowPhase + linkIndex * 0.21f) % 1f
         val sparkPos = Offset(p1.x + (p2.x - p1.x) * t, p1.y + (p2.y - p1.y) * t)
         val sparkCol = if (isLeadingToSelected) Color(0xFFFFE79A) else Color(0xFFB8FFFF)
-        drawCircle(sparkCol.copy(alpha = 0.45f * alpha), radius = avgRx * 0.16f, center = sparkPos)
-        drawCircle(Color.White.copy(alpha = 0.95f * alpha), radius = avgRx * 0.06f, center = sparkPos)
+        drawCircle(sparkCol.copy(alpha = 0.50f * alpha), radius = avgRx * 0.17f, center = sparkPos)
+        drawCircle(Color.White.copy(alpha = 0.96f * alpha), radius = avgRx * 0.065f, center = sparkPos)
     }
 }
 
@@ -450,437 +661,52 @@ private fun DrawScope.drawWorld2PathLink(
             p2 = p2,
             edgeHalf = edgeHalf,
             avgRx = avgRx,
-            color = if (isCleared) Color(0xFFD984FF) else Color(0xFF9E70F0),
+            color = when {
+                isLeadingToSelected -> Color(0xFFFFCA58)
+                isCleared -> Color(0xFF47F7E5)
+                else -> Color(0xFFA770FF)
+            },
             flowPhase = flowPhase,
-            alpha = alpha * (if (isCleared) 0.96f else 0.80f)
+            alpha = alpha * (if (isCleared || isLeadingToSelected) 0.98f else 0.84f)
         )
         return
     }
 
-    if (style == TrackLinkStyle.STAIRCASE) {
-        drawIsoStaircase3DAlpha(
-            p1 = p1,
-            p2 = p2,
-            edgeHalf = edgeHalf,
-            avgRx = avgRx,
-            treadColor = if (isCleared) Color(0xFF62F7EB) else Color(0xFF8C72BA),
-            riserColor = Color(0xFF1D1338),
-            railColor = if (isCleared) Color(0xFFBDFCF7) else Color(0xFFB496E8),
-            stringerColor = Color(0xFF0E081F),
-            alpha = alpha,
-            glowTint = if (isCleared) Color(0xFF3DF7DF) else Color(0xFF9D5CFF)
-        )
-        return
-    }
-
-    val mid = Offset((p1.x + p2.x) * 0.5f, (p1.y + p2.y) * 0.5f)
-    val ctrl = Offset(mid.x, mid.y + if (linkIndex % 2 == 0) avgRx * 0.18f else -avgRx * 0.16f)
-    val arcPath = Path().apply {
-        moveTo(p1.x, p1.y)
-        quadraticTo(ctrl.x, ctrl.y, p2.x, p2.y)
-    }
-
+    // Crisp straight isometric quantum energy beam matching target World 2 aesthetic
     val col = when {
         isLeadingToSelected -> Color(0xFFFFD166)
         isCleared -> Color(0xFF3DF7DF)
-        else -> Color(0xFFA975F5)
+        else -> Color(0xFFB46EFF)
     }
-    val glowW = avgRx * 0.24f
-    val coreW = avgRx * (if (isCleared || isLeadingToSelected) 0.085f else 0.052f)
+    val glowW = avgRx * (if (isCleared || isLeadingToSelected) 0.30f else 0.20f)
+    val coreW = avgRx * (if (isCleared || isLeadingToSelected) 0.092f else 0.058f)
 
-    if (isCleared || isLeadingToSelected) {
-        drawPath(arcPath, col.copy(alpha = 0.34f * alpha), style = Stroke(width = glowW, cap = StrokeCap.Round))
-    }
-    drawPath(
-        path = arcPath,
-        color = col.copy(alpha = (if (isCleared || isLeadingToSelected) 0.96f else 0.58f) * alpha),
-        style = Stroke(width = coreW, cap = StrokeCap.Round)
+    drawLine(
+        color = col.copy(alpha = (if (isCleared || isLeadingToSelected) 0.44f else 0.24f) * alpha),
+        start = p1,
+        end = p2,
+        strokeWidth = glowW,
+        cap = StrokeCap.Round
+    )
+    drawLine(
+        color = col.copy(alpha = (if (isCleared || isLeadingToSelected) 0.98f else 0.78f) * alpha),
+        start = p1,
+        end = p2,
+        strokeWidth = coreW,
+        cap = StrokeCap.Round
+    )
+    drawLine(
+        color = Color.White.copy(alpha = (if (isCleared || isLeadingToSelected) 0.82f else 0.38f) * alpha),
+        start = p1,
+        end = p2,
+        strokeWidth = coreW * 0.40f,
+        cap = StrokeCap.Round
     )
 
     if (isCleared || isLeadingToSelected) {
         val t = (flowPhase + linkIndex * 0.23f) % 1f
-        val sparkPos = evalQuadBezier(p1, ctrl, p2, t)
-        drawCircle(col.copy(alpha = 0.45f * alpha), radius = avgRx * 0.16f, center = sparkPos)
-        drawCircle(Color.White.copy(alpha = 0.95f * alpha), radius = avgRx * 0.06f, center = sparkPos)
+        val sparkPos = Offset(p1.x + (p2.x - p1.x) * t, p1.y + (p2.y - p1.y) * t)
+        drawCircle(col.copy(alpha = 0.48f * alpha), radius = avgRx * 0.17f, center = sparkPos)
+        drawCircle(Color.White.copy(alpha = 0.96f * alpha), radius = avgRx * 0.065f, center = sparkPos)
     }
-}
-
-private fun DrawScope.drawWorld1FlutedColumnNode(
-    center: Offset,
-    canvasHeight: Float,
-    rx: Float,
-    ry: Float,
-    state: MapNodeVisualState,
-    pulsePhase: Float,
-    hasVerticalLadder: Boolean,
-    alpha: Float
-) {
-    val capDepth = ry * 0.48f
-    val collarH = ry * 0.32f
-    val shaftInset = rx * 0.18f
-    val shaftEndY = (center.y + ry + capDepth + canvasHeight * 0.46f).coerceAtMost(canvasHeight + 8f)
-
-    // 1. Chunky High-Contrast Two-Face Fluted Stone Monolith Shaft
-    val leftTop = Offset(center.x - rx + shaftInset, center.y + capDepth + collarH * 0.35f)
-    val midTop = Offset(center.x, center.y + ry + capDepth + collarH)
-    val rightTop = Offset(center.x + rx - shaftInset, center.y + capDepth + collarH * 0.35f)
-
-    val leftTopCol = when (state) {
-        MapNodeVisualState.SELECTED -> Color(0xFF4BEBFF)
-        MapNodeVisualState.COMPLETED -> Color(0xFF6BE8D8)
-        MapNodeVisualState.UNLOCKED -> Color(0xFF56739C)
-        MapNodeVisualState.LOCKED -> Color(0xFF3E5070)
-    }
-    val leftMidCol = when (state) {
-        MapNodeVisualState.SELECTED -> Color(0xFF1495BD)
-        MapNodeVisualState.COMPLETED -> Color(0xFF287D7F)
-        MapNodeVisualState.UNLOCKED -> Color(0xFF2F4566)
-        MapNodeVisualState.LOCKED -> Color(0xFF23304A)
-    }
-    val rightTopCol = when (state) {
-        MapNodeVisualState.SELECTED -> Color(0xFF138BB5)
-        MapNodeVisualState.COMPLETED -> Color(0xFF24858A)
-        MapNodeVisualState.UNLOCKED -> Color(0xFF2A3E5E)
-        MapNodeVisualState.LOCKED -> Color(0xFF222F47)
-    }
-    val rightMidCol = when (state) {
-        MapNodeVisualState.SELECTED -> Color(0xFF0A4D6E)
-        MapNodeVisualState.COMPLETED -> Color(0xFF124652)
-        MapNodeVisualState.UNLOCKED -> Color(0xFF152238)
-        MapNodeVisualState.LOCKED -> Color(0xFF121A2C)
-    }
-
-    drawPath(
-        Path().apply {
-            moveTo(leftTop.x, leftTop.y)
-            lineTo(midTop.x, midTop.y)
-            lineTo(midTop.x, shaftEndY)
-            lineTo(leftTop.x, shaftEndY)
-            close()
-        },
-        Brush.verticalGradient(
-            0.0f to leftTopCol.copy(alpha = 0.96f * alpha),
-            0.48f to leftMidCol.copy(alpha = 0.80f * alpha),
-            1.0f to Color.Transparent,
-            startY = midTop.y,
-            endY = shaftEndY
-        )
-    )
-    drawPath(
-        Path().apply {
-            moveTo(midTop.x, midTop.y)
-            lineTo(rightTop.x, rightTop.y)
-            lineTo(rightTop.x, shaftEndY)
-            lineTo(midTop.x, shaftEndY)
-            close()
-        },
-        Brush.verticalGradient(
-            0.0f to rightTopCol.copy(alpha = 0.95f * alpha),
-            0.48f to rightMidCol.copy(alpha = 0.78f * alpha),
-            1.0f to Color.Transparent,
-            startY = midTop.y,
-            endY = shaftEndY
-        )
-    )
-
-    // Carved vertical architectural stone flutes (3 crisp grooves per face!)
-    val fluteW = (rx * 0.042f).coerceAtLeast(1.4f)
-    for (f in listOf(0.28f, 0.54f, 0.78f)) {
-        val lx = leftTop.x + (midTop.x - leftTop.x) * f
-        val ly = leftTop.y + (midTop.y - leftTop.y) * f
-        drawLine(
-            Brush.verticalGradient(listOf(Color(0xFF071121).copy(alpha = 0.36f * alpha), Color.Transparent), ly, shaftEndY),
-            Offset(lx, ly),
-            Offset(lx, shaftEndY),
-            strokeWidth = fluteW
-        )
-        val rxP = midTop.x + (rightTop.x - midTop.x) * f
-        val ryP = midTop.y + (rightTop.y - midTop.y) * f
-        drawLine(
-            Brush.verticalGradient(listOf(Color(0xFF040A14).copy(alpha = 0.44f * alpha), Color.Transparent), ryP, shaftEndY),
-            Offset(rxP, ryP),
-            Offset(rxP, shaftEndY),
-            strokeWidth = fluteW
-        )
-    }
-
-    // Center sharp vertical architectural ridge highlight
-    val ridgeTint = when (state) {
-        MapNodeVisualState.SELECTED -> Color(0xFFB5FFFF)
-        MapNodeVisualState.COMPLETED -> Color(0xFF7CFCE6)
-        MapNodeVisualState.UNLOCKED -> Color(0xFF9AC2ED)
-        MapNodeVisualState.LOCKED -> Color(0xFF6B85B0)
-    }
-    drawLine(
-        Brush.verticalGradient(
-            listOf(ridgeTint.copy(alpha = (if (state == MapNodeVisualState.LOCKED) 0.48f else 0.88f) * alpha), Color.Transparent),
-            midTop.y,
-            shaftEndY
-        ),
-        midTop,
-        Offset(midTop.x, shaftEndY),
-        strokeWidth = (rx * 0.036f).coerceAtLeast(1.4f)
-    )
-
-    // 2. Overhanging Architectural Capital Collar + Deep Cast Under-Shadow
-    val collarRx = rx * 0.90f
-    val collarRy = ry * 0.90f
-    val collarC = Offset(center.x, center.y + capDepth * 0.84f)
-    drawPath(
-        Path().apply {
-            moveTo(collarC.x - collarRx, collarC.y)
-            lineTo(collarC.x, collarC.y + collarRy)
-            lineTo(collarC.x, collarC.y + collarRy + collarH)
-            lineTo(collarC.x - collarRx, collarC.y + collarH)
-            close()
-        },
-        when (state) {
-            MapNodeVisualState.SELECTED -> Color(0xFF0E688A)
-            MapNodeVisualState.COMPLETED -> Color(0xFF0E5E61)
-            else -> Color(0xFF1A2840)
-        }.copy(alpha = 0.96f * alpha)
-    )
-    drawPath(
-        Path().apply {
-            moveTo(collarC.x + collarRx, collarC.y)
-            lineTo(collarC.x, collarC.y + collarRy)
-            lineTo(collarC.x, collarC.y + collarRy + collarH)
-            lineTo(collarC.x + collarRx, collarC.y + collarH)
-            close()
-        },
-        when (state) {
-            MapNodeVisualState.SELECTED -> Color(0xFF073E59)
-            MapNodeVisualState.COMPLETED -> Color(0xFF083D42)
-            else -> Color(0xFF0E1729)
-        }.copy(alpha = 0.96f * alpha)
-    )
-
-    // Optional vertical steel ladder mounted flush along left shaft face
-    if (hasVerticalLadder) {
-        drawColumnVerticalLadderAlpha(
-            center = center,
-            rx = rx,
-            ry = ry,
-            canvasHeight = canvasHeight,
-            tint = if (state == MapNodeVisualState.SELECTED) Color(0xFF8EF4FF) else Color(0xFF7B98C2),
-            alpha = alpha
-        )
-    }
-
-    // 3. Soft Feathered Glow Halo under Active / Completed Caps
-    if (state == MapNodeVisualState.SELECTED || state == MapNodeVisualState.COMPLETED) {
-        val haloCol = if (state == MapNodeVisualState.SELECTED) Color(0xFF2CE8FF) else Color(0xFF1CF2CC)
-        val haloR = rx * (if (state == MapNodeVisualState.SELECTED) 2.35f else 1.85f)
-        scale(scaleX = 1f, scaleY = 0.62f, pivot = center) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0.0f to haloCol.copy(alpha = (if (state == MapNodeVisualState.SELECTED) 0.56f else 0.36f) * alpha),
-                    0.50f to haloCol.copy(alpha = 0.16f * alpha),
-                    1.0f to Color.Transparent,
-                    center = center,
-                    radius = haloR
-                ),
-                center = center,
-                radius = haloR
-            )
-        }
-    }
-
-    // 4. Pulsing Concentric Isometric Echo Ring on Selected Pillar
-    if (state == MapNodeVisualState.SELECTED) {
-        val expand = 1.08f + pulsePhase * 0.54f
-        val ringAlpha = (1f - pulsePhase).coerceIn(0f, 1f) * 0.85f * alpha
-        drawPath(
-            path = createIsoDiamond(center, rx * expand, ry * expand),
-            color = Color(0xFF8CFAFF).copy(alpha = ringAlpha),
-            style = Stroke(width = (rx * 0.044f).coerceAtLeast(1.8f))
-        )
-    }
-
-    // 5. Sculpted Chunky Beveled 2.5D Isometric Top Cap
-    val (topStart, topEnd) = when (state) {
-        MapNodeVisualState.SELECTED -> Color(0xFFB5FFFF) to Color(0xFF1ED8FA)
-        MapNodeVisualState.COMPLETED -> Color(0xFF56FAD9) to Color(0xFF0FB5A4)
-        MapNodeVisualState.UNLOCKED -> Color(0xFF5A79A6) to Color(0xFF334A6E)
-        MapNodeVisualState.LOCKED -> Color(0xFF4C6082) to Color(0xFF303F5C)
-    }
-    drawBeveledCapAlpha(
-        center = center,
-        rx = rx,
-        ry = ry,
-        capDepth = capDepth,
-        topColorStart = topStart,
-        topColorEnd = topEnd,
-        leftLipColor = when (state) {
-            MapNodeVisualState.SELECTED -> Color(0xFF13B4DB)
-            MapNodeVisualState.COMPLETED -> Color(0xFF0B998E)
-            MapNodeVisualState.UNLOCKED -> Color(0xFF3D5880)
-            MapNodeVisualState.LOCKED -> Color(0xFF334563)
-        },
-        rightLipColor = when (state) {
-            MapNodeVisualState.SELECTED -> Color(0xFF097599)
-            MapNodeVisualState.COMPLETED -> Color(0xFF066966)
-            MapNodeVisualState.UNLOCKED -> Color(0xFF213452)
-            MapNodeVisualState.LOCKED -> Color(0xFF1C273D)
-        },
-        rimColor = when (state) {
-            MapNodeVisualState.SELECTED -> Color(0xFFF2FFFF)
-            MapNodeVisualState.COMPLETED -> Color(0xFFC2FFF4).copy(alpha = 0.94f)
-            MapNodeVisualState.UNLOCKED -> Color(0xFFA2C9F5).copy(alpha = 0.78f)
-            MapNodeVisualState.LOCKED -> Color(0xFF7B95C2).copy(alpha = 0.62f)
-        },
-        rimWidth = (rx * (if (state == MapNodeVisualState.SELECTED) 0.052f else 0.034f)).coerceAtLeast(1.5f),
-        alpha = alpha,
-        innerSpecular = (state == MapNodeVisualState.SELECTED || state == MapNodeVisualState.COMPLETED)
-    )
-}
-
-private fun DrawScope.drawWorld2FacetedShardNode(
-    center: Offset,
-    rx: Float,
-    ry: Float,
-    state: MapNodeVisualState,
-    pulsePhase: Float,
-    floatPhase: Float,
-    seed: Int,
-    alpha: Float
-) {
-    val capDepth = ry * 0.46f
-    val tipDrop = ry * (if (state == MapNodeVisualState.SELECTED) 3.35f else 2.85f)
-
-    // 1. Soft Feathered Glow Halo
-    if (state == MapNodeVisualState.SELECTED || state == MapNodeVisualState.COMPLETED) {
-        val haloCol = if (state == MapNodeVisualState.SELECTED) Color(0xFFFFC857) else Color(0xFF2CE8FF)
-        val haloR = rx * (if (state == MapNodeVisualState.SELECTED) 2.45f else 1.88f)
-        scale(scaleX = 1f, scaleY = 0.64f, pivot = center) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0.0f to haloCol.copy(alpha = (if (state == MapNodeVisualState.SELECTED) 0.56f else 0.36f) * alpha),
-                    0.50f to haloCol.copy(alpha = 0.16f * alpha),
-                    1.0f to Color.Transparent,
-                    center = center,
-                    radius = haloR
-                ),
-                center = center,
-                radius = haloR
-            )
-        }
-    }
-
-    // 2. Chunky Jagged 4-Facet Inverted Obsidian Crystal-Shard Underside
-    val leftEdge = Offset(center.x - rx * 0.92f, center.y + capDepth * 0.60f)
-    val leftMid = Offset(center.x - rx * 0.38f, center.y + ry * 0.78f + capDepth)
-    val midFront = Offset(center.x, center.y + ry + capDepth)
-    val rightMid = Offset(center.x + rx * 0.42f, center.y + ry * 0.74f + capDepth)
-    val rightEdge = Offset(center.x + rx * 0.92f, center.y + capDepth * 0.60f)
-    val tip = Offset(center.x + rx * (if (seed % 2 == 0) 0.04f else -0.04f), center.y + tipDrop)
-    val subTipL = Offset(center.x - rx * 0.36f, center.y + tipDrop * 0.72f)
-    val subTipR = Offset(center.x + rx * 0.38f, center.y + tipDrop * 0.68f)
-
-    val litRock = when (state) {
-        MapNodeVisualState.SELECTED -> Color(0xFF7D532B)
-        MapNodeVisualState.COMPLETED -> Color(0xFF236285)
-        MapNodeVisualState.UNLOCKED -> Color(0xFF453180)
-        MapNodeVisualState.LOCKED -> Color(0xFF392866)
-    }
-    val midRock = when (state) {
-        MapNodeVisualState.SELECTED -> Color(0xFF4D311A)
-        MapNodeVisualState.COMPLETED -> Color(0xFF163E59)
-        MapNodeVisualState.UNLOCKED -> Color(0xFF2D1E57)
-        MapNodeVisualState.LOCKED -> Color(0xFF261A47)
-    }
-    val darkRock = when (state) {
-        MapNodeVisualState.SELECTED -> Color(0xFF29180D)
-        MapNodeVisualState.COMPLETED -> Color(0xFF0D253B)
-        MapNodeVisualState.UNLOCKED -> Color(0xFF191036)
-        MapNodeVisualState.LOCKED -> Color(0xFF160E2E)
-    }
-
-    drawPath(
-        Path().apply { moveTo(leftEdge.x, leftEdge.y); lineTo(leftMid.x, leftMid.y); lineTo(subTipL.x, subTipL.y); close() },
-        litRock.copy(alpha = alpha)
-    )
-    drawPath(
-        Path().apply { moveTo(leftMid.x, leftMid.y); lineTo(midFront.x, midFront.y); lineTo(tip.x, tip.y); lineTo(subTipL.x, subTipL.y); close() },
-        midRock.copy(alpha = alpha)
-    )
-    drawPath(
-        Path().apply { moveTo(midFront.x, midFront.y); lineTo(rightMid.x, rightMid.y); lineTo(subTipR.x, subTipR.y); lineTo(tip.x, tip.y); close() },
-        darkRock.copy(alpha = alpha)
-    )
-    drawPath(
-        Path().apply { moveTo(rightMid.x, rightMid.y); lineTo(rightEdge.x, rightEdge.y); lineTo(subTipR.x, subTipR.y); close() },
-        Color(0xFF0E0821).copy(alpha = alpha)
-    )
-
-    // Luminous crystal fissure vein
-    val veinCol = when (state) {
-        MapNodeVisualState.SELECTED -> Color(0xFFFFDE7D)
-        MapNodeVisualState.COMPLETED -> Color(0xFF54FAE2)
-        MapNodeVisualState.UNLOCKED -> Color(0xFFC396FF)
-        MapNodeVisualState.LOCKED -> Color(0xFF9469EB)
-    }
-    drawLine(
-        Brush.verticalGradient(
-            listOf(veinCol.copy(alpha = (if (state == MapNodeVisualState.LOCKED) 0.50f else 0.90f) * alpha), Color.Transparent),
-            midFront.y,
-            tip.y
-        ),
-        midFront,
-        tip,
-        strokeWidth = (rx * 0.036f).coerceAtLeast(1.4f)
-    )
-
-    // Drifting obsidian pebble beneath floating island
-    val pBob = sin((floatPhase * 2f * PI + seed * 1.1f).toDouble()).toFloat() * (rx * 0.06f)
-    val pPos = Offset(center.x + rx * (if (seed % 2 == 0) -0.45f else 0.45f), tip.y + ry * 0.24f + pBob)
-    drawPath(createIsoDiamond(pPos, rx * 0.11f, rx * 0.08f), litRock.copy(alpha = 0.88f * alpha))
-
-    // 3. Expanding Isometric Echo Ring on Selected Island
-    if (state == MapNodeVisualState.SELECTED) {
-        val expand = 1.08f + pulsePhase * 0.54f
-        val ringAlpha = (1f - pulsePhase).coerceIn(0f, 1f) * 0.85f * alpha
-        drawPath(
-            path = createIsoDiamond(center, rx * expand, ry * expand),
-            color = Color(0xFFFFE28A).copy(alpha = ringAlpha),
-            style = Stroke(width = (rx * 0.044f).coerceAtLeast(1.8f))
-        )
-    }
-
-    // 4. Sculpted Beveled 2.5D Isometric Top Cap
-    val (topStart, topEnd) = when (state) {
-        MapNodeVisualState.SELECTED -> Color(0xFFFFF4C4) to Color(0xFFF5A623)
-        MapNodeVisualState.COMPLETED -> Color(0xFF56FAF0) to Color(0xFF0FBAC7)
-        MapNodeVisualState.UNLOCKED -> Color(0xFF5C3FA3) to Color(0xFF332066)
-        MapNodeVisualState.LOCKED -> Color(0xFF47337A) to Color(0xFF2B1D52)
-    }
-    drawBeveledCapAlpha(
-        center = center,
-        rx = rx,
-        ry = ry,
-        capDepth = capDepth,
-        topColorStart = topStart,
-        topColorEnd = topEnd,
-        leftLipColor = when (state) {
-            MapNodeVisualState.SELECTED -> Color(0xFFD98A16)
-            MapNodeVisualState.COMPLETED -> Color(0xFF0A949E)
-            MapNodeVisualState.UNLOCKED -> Color(0xFF422A80)
-            MapNodeVisualState.LOCKED -> Color(0xFF32225E)
-        },
-        rightLipColor = when (state) {
-            MapNodeVisualState.SELECTED -> Color(0xFF9E5E0A)
-            MapNodeVisualState.COMPLETED -> Color(0xFF06636E)
-            MapNodeVisualState.UNLOCKED -> Color(0xFF25164D)
-            MapNodeVisualState.LOCKED -> Color(0xFF1D123B)
-        },
-        rimColor = when (state) {
-            MapNodeVisualState.SELECTED -> Color(0xFFFFFAE0)
-            MapNodeVisualState.COMPLETED -> Color(0xFFC2FFF9).copy(alpha = 0.94f)
-            MapNodeVisualState.UNLOCKED -> Color(0xFFC9A6FF).copy(alpha = 0.78f)
-            MapNodeVisualState.LOCKED -> Color(0xFF9C78EB).copy(alpha = 0.62f)
-        },
-        rimWidth = (rx * (if (state == MapNodeVisualState.SELECTED) 0.052f else 0.034f)).coerceAtLeast(1.5f),
-        alpha = alpha,
-        innerSpecular = (state == MapNodeVisualState.SELECTED || state == MapNodeVisualState.COMPLETED)
-    )
 }

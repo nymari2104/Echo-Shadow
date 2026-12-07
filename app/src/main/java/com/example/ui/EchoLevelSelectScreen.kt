@@ -336,10 +336,10 @@ fun EchoLevelSelectScreen(
                 val offsetY = (viewportHeightPx * node.projected.yFraction - hitHalfHPx).roundToInt()
 
                 val numberColor = when (node.state) {
-                    MapNodeVisualState.SELECTED -> Color(0xFF041A29)
-                    MapNodeVisualState.COMPLETED -> Color(0xFF042228)
+                    MapNodeVisualState.SELECTED -> if (selectedWorldId == 2) Color(0xFF281402) else Color(0xFF041A29)
+                    MapNodeVisualState.COMPLETED -> Color(0xFF032126)
                     MapNodeVisualState.UNLOCKED -> Color(0xFFF2F8FF)
-                    MapNodeVisualState.LOCKED -> Color(0xFFBFD2EE)
+                    MapNodeVisualState.LOCKED -> if (selectedWorldId == 2) Color(0xFFC8B8F0) else Color(0xFFC2D4F0)
                 }
                 val interactionSource = remember(level.id) { MutableInteractionSource() }
 
@@ -397,7 +397,7 @@ fun EchoLevelSelectScreen(
                         .testTag("level_item_${level.id}")
                 ) {
                     val scaledFontSp = ((if (isSelected) 16.5f else 14.8f) *
-                        (0.84f + node.projected.perspectiveScale * 0.20f)).coerceIn(12.5f, 17.5f)
+                        (0.86f + node.projected.perspectiveScale * 0.18f)).coerceIn(12.5f, 17.5f)
                     Text(
                         text = "${node.indexInWorld + 1}",
                         style = TextStyle(
@@ -406,9 +406,9 @@ fun EchoLevelSelectScreen(
                             fontSize = scaledFontSp.sp,
                             color = numberColor,
                             shadow = if (!isBrightCap) {
-                                Shadow(color = Color.Black.copy(alpha = 0.80f), blurRadius = 6f)
+                                Shadow(color = Color.Black.copy(alpha = 0.85f), blurRadius = 6f)
                             } else {
-                                null
+                                Shadow(color = Color.White.copy(alpha = 0.45f), blurRadius = 2f)
                             }
                         ),
                         maxLines = 1
@@ -477,13 +477,23 @@ fun EchoLevelSelectScreen(
                         CircularNoirGlassButton(
                             onClick = onClose,
                             testTag = "level_select_close_button",
-                            accentBorder = worldAccent
+                            accentBorder = Color(0xFF4BEBFF),
+                            modifier = Modifier.drawBehind {
+                                val r = size.minDimension * 0.48f
+                                val c = Offset(size.width * 0.5f, size.height * 0.5f)
+                                drawCircle(
+                                    color = Color(0xFF4BEBFF).copy(alpha = 0.28f),
+                                    radius = r + 3.dp.toPx(),
+                                    center = c,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.2f)
+                                )
+                            }
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = strings.closeMenuCd,
-                                tint = Color(0xFFEAF7FF),
-                                modifier = Modifier.size(20.dp)
+                                tint = Color(0xFFF0FCFF),
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
@@ -577,10 +587,12 @@ fun EchoLevelSelectScreen(
                         ChamferedNeonButton(
                             text = strings.playLevelCta(selectedIndexInWorld + 1),
                             accentColor = Color(0xFFF5B731),
-                            icon = Icons.Default.PlayArrow,
+                            icon = null,
+                            trailingIcon = Icons.Default.PlayArrow,
+                            doubleBorderGlow = true,
                             onClick = { onLaunchLevel(previewGlobalIndex) },
                             modifier = Modifier
-                                .widthIn(min = 148.dp)
+                                .widthIn(min = 152.dp)
                                 .height(48.dp)
                                 .testTag("level_select_play_now_button")
                         )
@@ -616,31 +628,31 @@ private fun DiagonalScrollTrackPill(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF081020).copy(alpha = 0.78f))
-            .border(1.dp, Color(0xFF6B92C4).copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF070E1C).copy(alpha = 0.72f))
+            .border(1.dp, Color(0xFF6B92C4).copy(alpha = 0.24f), RoundedCornerShape(10.dp))
             .clickable(onClick = onRecenterFrontier)
             .minimumInteractiveComponentSize()
-            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .padding(horizontal = 12.dp, vertical = 5.dp)
             .testTag("diagonal_scroll_indicator")
     ) {
         Text(
             text = "$rangeStart–$rangeEnd / $total",
             fontFamily = OrbitronFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             letterSpacing = 0.8.sp,
-            color = Color(0xFFDFF4FF),
+            color = Color(0xFFD9F0FF),
             maxLines = 1
         )
         Box(
             modifier = Modifier
-                .width(86.dp)
-                .height(4.dp)
+                .width(78.dp)
+                .height(3.5.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF1D2C45))
+                .background(Color(0xFF1A2940))
                 .drawBehind {
                     val thumbW = size.width * 0.34f
                     val travel = (size.width - thumbW).coerceAtLeast(0f)
@@ -670,35 +682,56 @@ private fun WorldTitlePlate(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .clip(shape)
-            .background(Color(0xFF071020).copy(alpha = 0.78f))
+            .background(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color(0xFF081428).copy(alpha = 0.84f),
+                        Color(0xFF071020).copy(alpha = 0.72f)
+                    )
+                )
+            )
             .drawBehind {
-                val bracket = 12f
-                val stroke = 2.2f
-                drawLine(prefixColor.copy(alpha = 0.85f), Offset(0f, 0f), Offset(bracket, 0f), stroke)
-                drawLine(prefixColor.copy(alpha = 0.85f), Offset(0f, 0f), Offset(0f, bracket), stroke)
-                drawLine(accent.copy(alpha = 0.75f), Offset(size.width - bracket, size.height), Offset(size.width, size.height), stroke)
-                drawLine(accent.copy(alpha = 0.75f), Offset(size.width, size.height - bracket), Offset(size.width, size.height), stroke)
+                val bracket = 14f
+                val stroke = 2.4f
+                drawLine(prefixColor.copy(alpha = 0.92f), Offset(0f, 0f), Offset(bracket, 0f), stroke)
+                drawLine(prefixColor.copy(alpha = 0.92f), Offset(0f, 0f), Offset(0f, bracket), stroke)
+                drawLine(accent.copy(alpha = 0.82f), Offset(size.width - bracket, size.height), Offset(size.width, size.height), stroke)
+                drawLine(accent.copy(alpha = 0.82f), Offset(size.width, size.height - bracket), Offset(size.width, size.height), stroke)
+                // Delicate top & bottom cyber hairline accents
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        listOf(prefixColor.copy(alpha = 0.55f), Color.Transparent)
+                    ),
+                    topLeft = Offset(bracket, 0f),
+                    size = Size(size.width * 0.45f, 1.5f)
+                )
             }
-            .border(1.dp, prefixColor.copy(alpha = 0.30f), shape)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .border(1.dp, prefixColor.copy(alpha = 0.36f), shape)
+            .padding(horizontal = 13.dp, vertical = 8.dp)
     ) {
         Text(
-            text = "W$worldId:",
-            fontFamily = OrbitronFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.5.sp,
-            letterSpacing = 1.0.sp,
-            color = prefixColor,
+            text = "WORLD $worldId:",
+            style = TextStyle(
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp,
+                letterSpacing = 1.0.sp,
+                color = prefixColor,
+                shadow = Shadow(color = prefixColor.copy(alpha = 0.50f), blurRadius = 8f)
+            ),
             maxLines = 1
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = worldName,
-            fontFamily = OrbitronFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.5.sp,
-            letterSpacing = 0.8.sp,
-            color = titleColor,
+            style = TextStyle(
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp,
+                letterSpacing = 0.8.sp,
+                color = titleColor,
+                shadow = Shadow(color = titleColor.copy(alpha = 0.35f), blurRadius = 6f)
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -717,8 +750,8 @@ private fun WorldPillSwitcher(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
             .clip(CircleShape)
-            .background(Color(0xFF0A1324).copy(alpha = 0.82f))
-            .border(1.dp, Color(0xFF6B92C4).copy(alpha = 0.34f), CircleShape)
+            .background(Color(0xFF0A1324).copy(alpha = 0.86f))
+            .border(1.dp, Color(0xFF7EA7DC).copy(alpha = 0.38f), CircleShape)
             .padding(4.dp)
     ) {
         WorldSegmentChip(
@@ -754,19 +787,30 @@ private fun WorldSegmentChip(
         modifier = modifier
             .width(60.dp)
             .height(34.dp)
+            .drawBehind {
+                if (selected) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(accent.copy(alpha = 0.28f), Color.Transparent),
+                            center = Offset(size.width * 0.5f, size.height * 0.5f),
+                            radius = size.maxDimension * 0.72f
+                        )
+                    )
+                }
+            }
             .clip(CircleShape)
             .background(
                 brush = Brush.verticalGradient(
                     colors = if (selected) {
-                        listOf(accent.copy(alpha = 0.34f), accent.copy(alpha = 0.16f))
+                        listOf(accent.copy(alpha = 0.40f), accent.copy(alpha = 0.18f))
                     } else {
                         listOf(Color.Transparent, Color.Transparent)
                     }
                 )
             )
             .border(
-                width = if (selected) 1.2.dp else 0.dp,
-                color = if (selected) accent.copy(alpha = 0.90f) else Color.Transparent,
+                width = if (selected) 1.3.dp else 0.dp,
+                color = if (selected) accent.copy(alpha = 0.94f) else Color.Transparent,
                 shape = CircleShape
             )
             .clickable(onClick = onClick)
@@ -811,9 +855,16 @@ private fun WorldProgressCapsule(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(Color(0xFF0A1324).copy(alpha = 0.82f))
-            .border(1.dp, Color(0xFF6B92C4).copy(alpha = 0.32f), shape)
+            .background(Color(0xFF091222).copy(alpha = 0.84f))
+            .border(1.dp, Color(0xFF749ED4).copy(alpha = 0.34f), shape)
             .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFFFD166).copy(alpha = 0.20f), Color.Transparent),
+                        center = Offset(20.dp.toPx(), size.height * 0.5f),
+                        radius = 22.dp.toPx()
+                    )
+                )
                 if (progress > 0f) {
                     drawRect(
                         brush = Brush.horizontalGradient(

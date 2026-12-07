@@ -80,7 +80,7 @@ object IsometricTrackGenerator {
 
     const val ISO_Y_RATIO: Float = 0.56f
     const val ELEV_Y_SCALE: Float = 0.44f
-    const val VISIBLE_SPAN: Float = 5.8f
+    const val VISIBLE_SPAN: Float = 8.4f
 
     fun worldX(gx: Int, gy: Int): Float = (gx - gy).toFloat()
 
@@ -100,19 +100,23 @@ object IsometricTrackGenerator {
         var gy = 0
         var elev = 0f
 
-        // Curated deterministic 2-axis cadence inspired by the reference architectural silhouette:
-        // Hero foreground run along +Axis A, then rhythmic 90° isometric turns along +Axis B & +Axis A.
+        // Balanced S-curve 2-axis cadence inspired by the reference architectural silhouette:
+        // Long diagonal ascent along +Axis A, rhythmic 90° isometric turns along +Axis B, and clean return.
         val turnStepsB = if (worldId == 2) {
-            setOf(4, 5, 9, 10, 14, 15, 18)
+            setOf(6, 7, 12, 13, 17)
         } else {
-            setOf(6, 7, 12, 16)
+            setOf(6, 7, 13, 14, 18)
         }
         val holoBridgeIndices = if (worldId == 2) {
-            setOf(3, 8, 13, 17)
+            setOf(4, 10, 15)
         } else {
-            setOf(5, 10, 14, 18)
+            setOf(5, 11, 16)
         }
-        val ladderIndices = setOf(3, 9, 13, 17)
+        val ladderIndices = if (worldId == 2) {
+            emptySet()
+        } else {
+            setOf(3, 8, 13, 18)
+        }
 
         for (i in 0 until levelCount) {
             val stepAxis: TrackAxis
@@ -122,26 +126,31 @@ object IsometricTrackGenerator {
                 stepAxis = TrackAxis.NONE
                 linkStyle = TrackLinkStyle.ENERGY_BEAM
             } else {
-                val turnUpLeft = i in turnStepsB || (i > 11 && i % 5 == 2 && rng.nextFloat() < 0.35f)
+                val turnUpLeft = i in turnStepsB || (i > 12 && i % 5 == 4 && rng.nextFloat() < 0.25f)
                 if (turnUpLeft && !occupied.contains(gx to (gy + 1))) {
                     gy += 1
-                    elev += 0.28f + rng.nextFloat() * 0.08f
+                    elev += 0.16f + rng.nextFloat() * 0.04f
                     stepAxis = TrackAxis.AXIS_B_UP_LEFT
                 } else {
                     gx += 1
                     elev += when {
-                        i <= 2 -> 0.03f
-                        i == 3 -> 0.14f
-                        else -> 0.04f + rng.nextFloat() * 0.05f
+                        i <= 2 -> 0.02f
+                        i == 3 -> 0.05f
+                        else -> 0.025f + rng.nextFloat() * 0.025f
                     }
                     stepAxis = TrackAxis.AXIS_A_UP_RIGHT
                 }
 
-                linkStyle = when {
-                    i in holoBridgeIndices -> TrackLinkStyle.HOLO_BRIDGE
-                    stepAxis == TrackAxis.AXIS_B_UP_LEFT -> TrackLinkStyle.STAIRCASE
-                    worldId == 1 && i >= 6 -> TrackLinkStyle.STAIRCASE
-                    else -> TrackLinkStyle.ENERGY_BEAM
+                linkStyle = if (worldId == 2) {
+                    // World 2 uses only glowing quantum energy beams & translucent holographic bridges (no stone staircases)
+                    if (i in holoBridgeIndices) TrackLinkStyle.HOLO_BRIDGE else TrackLinkStyle.ENERGY_BEAM
+                } else {
+                    when {
+                        i in holoBridgeIndices -> TrackLinkStyle.HOLO_BRIDGE
+                        stepAxis == TrackAxis.AXIS_B_UP_LEFT -> TrackLinkStyle.STAIRCASE
+                        i >= 6 -> TrackLinkStyle.STAIRCASE
+                        else -> TrackLinkStyle.ENERGY_BEAM
+                    }
                 }
             }
 
@@ -176,7 +185,7 @@ object IsometricTrackGenerator {
                 val beaconCell = anchor.gx to (anchor.gy + 1)
                 if (beaconCell !in occupied) {
                     occupied.add(beaconCell)
-                    val bElev = anchor.elev + 0.68f
+                    val bElev = anchor.elev + 0.56f
                     sideMonuments.add(
                         SideMonumentProp(
                             anchorNodeIndex = anchorIdx,
@@ -197,7 +206,7 @@ object IsometricTrackGenerator {
                     val terraceCell = anchor.gx to (anchor.gy - 1)
                     if (terraceCell !in occupied) {
                         occupied.add(terraceCell)
-                        val tElev = anchor.elev - 0.72f
+                        val tElev = anchor.elev - 0.62f
                         sideMonuments.add(
                             SideMonumentProp(
                                 anchorNodeIndex = anchorIdx,
@@ -269,9 +278,9 @@ object IsometricTrackGenerator {
     ): Float {
         val node = track.nodes.getOrNull(indexInWorld) ?: return 0f
         val desiredT = when {
-            indexInWorld <= 2 -> 0.08f + indexInWorld * 0.12f
+            indexInWorld <= 3 -> 0.08f + indexInWorld * 0.09f
             indexInWorld >= track.nodes.lastIndex - 1 -> 0.72f
-            else -> 0.40f
+            else -> 0.42f
         }
         return (node.spinePos - VISIBLE_SPAN * desiredT).coerceIn(0f, track.maxCameraPos)
     }
@@ -309,17 +318,17 @@ object IsometricTrackGenerator {
         val safeAspect = viewportAspect.coerceIn(1.1f, 2.8f)
         val (camWx, camWy) = sampleCameraWorldFocus(track, cameraPos)
 
-        // Exact aspect-corrected unit steps so |Δpy / Δpx| == ISO_Y_RATIO (0.56) on every screen!
-        val unitXFrac = minOf(0.118f, 0.215f / (safeAspect * ISO_Y_RATIO))
+        // Exact aspect-corrected unit steps so |Δpy / Δpx| == ISO_Y_RATIO (0.56) and 8-9 levels fit cleanly clear of HUD!
+        val unitXFrac = minOf(0.076f, 0.140f / (safeAspect * ISO_Y_RATIO))
         val unitYFrac = unitXFrac * safeAspect
 
         val dx = wx - camWx
         val dy = wy - camWy
-        val xFraction = 0.49f + dx * unitXFrac
+        val xFraction = 0.50f + dx * unitXFrac
         val yFraction = 0.53f + dy * unitYFrac
 
         val t = (spinePos - cameraPos) / VISIBLE_SPAN
-        val perspectiveScale = (1.06f - t.coerceIn(-0.18f, 1.18f) * 0.28f).coerceIn(0.75f, 1.12f)
+        val perspectiveScale = (1.06f - t.coerceIn(-0.18f, 1.18f) * 0.24f).coerceIn(0.76f, 1.10f)
         val edgeAlpha = computeDualEndEdgeAlpha(t, cameraPos, track.maxCameraPos)
 
         return ProjectedTrackPoint(

@@ -62,19 +62,21 @@ fun ChamferedNeonButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     accentColor: Color = PlayerCyan,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    trailingIcon: ImageVector? = null,
+    doubleBorderGlow: Boolean = false
 ) {
     val deepTint = Color(
         red = (accentColor.red * 0.14f).coerceIn(0f, 1f),
         green = (accentColor.green * 0.21f).coerceIn(0f, 1f),
         blue = (accentColor.blue * 0.26f).coerceIn(0f, 1f),
-        alpha = 0.88f
+        alpha = if (doubleBorderGlow) 0.92f else 0.88f
     )
     val midTint = Color(
-        red = (accentColor.red * 0.22f).coerceIn(0f, 1f),
-        green = (accentColor.green * 0.32f).coerceIn(0f, 1f),
-        blue = (accentColor.blue * 0.38f).coerceIn(0f, 1f),
-        alpha = 0.84f
+        red = (accentColor.red * 0.26f).coerceIn(0f, 1f),
+        green = (accentColor.green * 0.36f).coerceIn(0f, 1f),
+        blue = (accentColor.blue * 0.42f).coerceIn(0f, 1f),
+        alpha = if (doubleBorderGlow) 0.88f else 0.84f
     )
 
     Box(
@@ -82,17 +84,17 @@ fun ChamferedNeonButton(
         modifier = modifier
             .drawBehind {
                 val center = Offset(size.width * 0.5f, size.height * 0.5f)
-                val rx = size.width * 0.68f
-                val ry = size.height * 0.92f
+                val rx = size.width * 0.72f
+                val ry = size.height * 0.96f
                 val ratioY = (ry / rx.coerceAtLeast(1f)).coerceIn(0.15f, 1.5f)
                 // True elliptical feathered glow: reaches 0 alpha cleanly before any bounding edge
                 scale(scaleX = 1f, scaleY = ratioY, pivot = center) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colorStops = arrayOf(
-                                0.00f to accentColor.copy(alpha = 0.24f),
-                                0.42f to accentColor.copy(alpha = 0.12f),
-                                0.74f to accentColor.copy(alpha = 0.03f),
+                                0.00f to accentColor.copy(alpha = if (doubleBorderGlow) 0.34f else 0.24f),
+                                0.42f to accentColor.copy(alpha = if (doubleBorderGlow) 0.18f else 0.12f),
+                                0.74f to accentColor.copy(alpha = 0.04f),
                                 1.00f to Color.Transparent
                             ),
                             center = center,
@@ -122,17 +124,53 @@ fun ChamferedNeonButton(
                     lineTo(1f, cut)
                     close()
                 }
+                if (doubleBorderGlow) {
+                    drawPath(
+                        path = borderPath,
+                        color = accentColor.copy(alpha = 0.28f),
+                        style = Stroke(width = 6.5f)
+                    )
+                }
                 drawPath(
                     path = borderPath,
                     brush = Brush.horizontalGradient(
                         colors = listOf(
-                            accentColor.copy(alpha = 0.68f),
-                            Color.White.copy(alpha = 0.82f),
-                            accentColor.copy(alpha = 0.68f)
+                            accentColor.copy(alpha = if (doubleBorderGlow) 0.84f else 0.68f),
+                            Color.White.copy(alpha = if (doubleBorderGlow) 0.94f else 0.82f),
+                            accentColor.copy(alpha = if (doubleBorderGlow) 0.84f else 0.68f)
                         )
                     ),
-                    style = Stroke(width = 2.4f)
+                    style = Stroke(width = if (doubleBorderGlow) 2.7f else 2.4f)
                 )
+                if (doubleBorderGlow) {
+                    val inset = 5.5f
+                    val innerCut = (cut * 0.72f).coerceAtLeast(3f)
+                    val innerPath = Path().apply {
+                        moveTo(inset + innerCut, inset)
+                        lineTo(size.width - inset - innerCut, inset)
+                        lineTo(size.width - inset, inset + innerCut)
+                        lineTo(size.width - inset, size.height - inset - innerCut)
+                        lineTo(size.width - inset - innerCut, size.height - inset)
+                        lineTo(inset + innerCut, size.height - inset)
+                        lineTo(inset, size.height - inset - innerCut)
+                        lineTo(inset, inset + innerCut)
+                        close()
+                    }
+                    drawPath(
+                        path = innerPath,
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                accentColor.copy(alpha = 0.25f),
+                                Color.White.copy(alpha = 0.55f),
+                                accentColor.copy(alpha = 0.25f)
+                            )
+                        ),
+                        style = Stroke(width = 1.2f)
+                    )
+                    // Subtle corner ember sparks matching reference CTA
+                    drawCircle(Color(0xFFFFF4C8).copy(alpha = 0.85f), radius = 2.0f, center = Offset(size.width - cut * 0.6f, cut * 0.5f))
+                    drawCircle(accentColor.copy(alpha = 0.65f), radius = 3.2f, center = Offset(cut * 0.65f, size.height - cut * 0.55f))
+                }
             }
             .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
@@ -157,9 +195,18 @@ fun ChamferedNeonButton(
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
                 letterSpacing = 1.1.sp,
-                color = Color(0xFFF2FDFF),
+                color = if (doubleBorderGlow) Color(0xFFFFF7DC) else Color(0xFFF2FDFF),
                 maxLines = 1
             )
+            if (trailingIcon != null) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    imageVector = trailingIcon,
+                    contentDescription = null,
+                    tint = if (doubleBorderGlow) Color(0xFFFFE59E) else Color(0xFFF0FCFF),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
