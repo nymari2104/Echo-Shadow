@@ -1,0 +1,281 @@
+{
+  "sprites": [
+    {
+      "key": "crest_player_cube",
+      "path": "assets/sprites/crests/sprite_crest_player_cube.png",
+      "width": 224,
+      "height": 224,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "diamondRxFrac": null,
+      "role": "Selected level floating hollow teal/white 2.5D player cube"
+    },
+    {
+      "key": "crest_check",
+      "path": "assets/sprites/crests/sprite_crest_check.png",
+      "width": 164,
+      "height": 164,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "diamondRxFrac": null,
+      "role": "Completed level emerald checkmark crest"
+    },
+    {
+      "key": "crest_lock",
+      "path": "assets/sprites/crests/sprite_crest_lock.png",
+      "width": 141,
+      "height": 141,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "diamondRxFrac": null,
+      "role": "Locked level violet padlock crest"
+    },
+    {
+      "key": "crest_star",
+      "path": "assets/sprites/crests/sprite_crest_star.png",
+      "width": 174,
+      "height": 174,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "diamondRxFrac": null,
+      "role": "HUD completion counter star icon"
+    },
+    {
+      "key": "w1_bg_clocktower",
+      "path": "assets/sprites/world1/sprite_w1_bg_clocktower.png",
+      "width": 270,
+      "height": 520,
+      "anchorX": 0.0,
+      "anchorY": 0.0,
+      "diamondRxFrac": null,
+      "role": "World 1 upper-left Victorian Gothic Clocktower landmark"
+    },
+    {
+      "key": "w1_bg_scaffolding",
+      "path": "assets/sprites/world1/sprite_w1_bg_scaffolding.png",
+      "width": 213,
+      "height": 454,
+      "anchorX": 0.0,
+      "anchorY": 0.0,
+      "diamondRxFrac": null,
+      "role": "World 1 far-left steel truss scaffolding tower"
+    },
+    {
+      "key": "w1_bg_belltower",
+      "path": "assets/sprites/world1/sprite_w1_bg_belltower.png",
+      "width": 276,
+      "height": 506,
+      "anchorX": 0.0,
+      "anchorY": 0.0,
+      "diamondRxFrac": null,
+      "role": "World 1 lower-right Gothic Belltower citadel"
+    },
+    {
+      "key": "w1_fog_layer_1",
+      "path": "assets/sprites/world1/sprite_w1_fog_layer_1.png",
+      "width": 960,
+      "height": 540,
+      "anchorX": 0.0,
+      "anchorY": 0.0,
+      "diamondRxFrac": null,
+      "role": "World 1 primary foreground blue-grey fog blanket"
+    },
+    {
+      "key": "w1_fog_layer_2",
+      "path": "assets/sprites/world1/sprite_w1_fog_layer_2.png",
+      "width": 960,
+      "height": 540,
+      "anchorX": 0.0,
+      "anchorY": 0.0,
+      "diamondRxFrac": null,
+      "role": "World 1 mid-depth drifting fog texture between landmarks"
+    },
+    {
+      "key": "w1_pillar_selected",
+      "path": "assets/sprites/world1/sprite_w1_pillar_selected.png",
+      "width": 170,
+      "height": 457,
+      "anchorX": 0.4971,
+      "anchorY": 0.1225,
+      "diamondRxFrac": 0.4618,
+      "role": "World 1 selected glowing cyan fluted pillar"
+    },
+    {
+      "key": "w1_pillar_completed",
+      "path": "assets/sprites/world1/sprite_w1_pillar_completed.png",
+      "width": 172,
+      "height": 460,
+      "anchorX": 0.4942,
+      "anchorY": 0.1217,
+      "diamondRxFrac": 0.4651,
+      "role": "World 1 completed emerald fluted pillar"
+    },
+    {
+      "key": "w1_pillar_unlocked",
+      "path": "assets/sprites/world1/sprite_w1_terrace_prop.png",
+      "width": 174,
+      "height": 464,
+      "anchorX": 0.4971,
+      "anchorY": 0.125,
+      "diamondRxFrac": 0.4684,
+      "role": "World 1 unlocked white/silver fluted pillar"
+    },
+    {
+      "key": "w1_pillar_locked",
+      "path": "assets/sprites/world1/sprite_w1_pillar_locked.png",
+      "width": 169,
+      "height": 458,
+      "anchorX": 0.497,
+      "anchorY": 0.1245,
+      "diamondRxFrac": 0.4675,
+      "role": "World 1 locked dark slate fluted pillar"
+    },
+    {
+      "key": "w1_ruin_cracked",
+      "path": "assets/sprites/world1/sprite_w1_ruin_cracked.png",
+      "width": 158,
+      "height": 460,
+      "anchorX": 0.5,
+      "anchorY": 0.13,
+      "diamondRxFrac": 0.47,
+      "role": "World 1 scattered decorative cracked ancient stone column"
+    },
+    {
+      "key": "w1_ruin_broken",
+      "path": "assets/sprites/world1/sprite_w1_ruin_broken.png",
+      "width": 143,
+      "height": 450,
+      "anchorX": 0.5,
+      "anchorY": 0.22,
+      "diamondRxFrac": 0.44,
+      "role": "World 1 scattered decorative snapped/broken stone column"
+    },
+    {
+      "key": "w1_ruin_crumbled",
+      "path": "assets/sprites/world1/sprite_w1_ruin_crumbled.png",
+      "width": 172,
+      "height": 455,
+      "anchorX": 0.5,
+      "anchorY": 0.145,
+      "diamondRxFrac": 0.455,
+      "role": "World 1 scattered decorative crumbled stone column"
+    },
+    {
+      "key": "w1_stair_segment",
+      "path": "assets/sprites/world1/sprite_w1_stair_segment.png",
+      "width": 410,
+      "height": 585,
+      "anchorX": 0.5,
+      "anchorY": 0.53,
+      "diamondRxFrac": null,
+      "role": "World 1 3D isometric steel staircase connecting +Axis B turns"
+    },
+    {
+      "key": "w1_ladder_vertical",
+      "path": "assets/sprites/world1/sprite_w1_ladder_vertical.png",
+      "width": 156,
+      "height": 592,
+      "anchorX": 0.0,
+      "anchorY": 0.0,
+      "diamondRxFrac": null,
+      "role": "World 1 bolted vertical steel ladder on milestone columns"
+    },
+    {
+      "key": "w2_bg_portal_ring",
+      "path": "assets/sprites/world2/sprite_w2_bg_portal_ring.png",
+      "width": 274,
+      "height": 440,
+      "anchorX": 0.0,
+      "anchorY": 0.0,
+      "diamondRxFrac": null,
+      "role": "World 2 floating quantum portal ring island"
+    },
+    {
+      "key": "w2_bg_portal_pad",
+      "path": "assets/sprites/world2/sprite_w2_bg_portal_pad.png",
+      "width": 300,
+      "height": 400,
+      "anchorX": 0.0,
+      "anchorY": 0.0,
+      "diamondRxFrac": null,
+      "role": "World 2 floating quantum receiver pad island"
+    },
+    {
+      "key": "w2_bg_arch_monolith",
+      "path": "assets/sprites/world2/sprite_w2_bg_arch_monolith.png",
+      "width": 336,
+      "height": 460,
+      "anchorX": 0.0,
+      "anchorY": 0.0,
+      "diamondRxFrac": null,
+      "role": "World 2 lower-right ruined crystal archway monolith"
+    },
+    {
+      "key": "w2_bg_spire_monolith",
+      "path": "assets/sprites/world2/sprite_w2_bg_spire_monolith.png",
+      "width": 209,
+      "height": 460,
+      "anchorX": 0.0,
+      "anchorY": 0.0,
+      "diamondRxFrac": null,
+      "role": "World 2 tall crystal spire monolith (left + distant echo)"
+    },
+    {
+      "key": "w2_shard_selected",
+      "path": "assets/sprites/world2/sprite_w2_shard_selected.png",
+      "width": 227,
+      "height": 368,
+      "anchorX": 0.4978,
+      "anchorY": 0.2255,
+      "diamondRxFrac": 0.4581,
+      "role": "World 2 selected golden-aura floating obsidian shard"
+    },
+    {
+      "key": "w2_shard_completed",
+      "path": "assets/sprites/world2/sprite_w2_shard_completed.png",
+      "width": 225,
+      "height": 340,
+      "anchorX": 0.4978,
+      "anchorY": 0.1853,
+      "diamondRxFrac": 0.4578,
+      "role": "World 2 completed cyan-aura floating obsidian shard"
+    },
+    {
+      "key": "w2_shard_unlocked",
+      "path": "assets/sprites/world2/sprite_w2_shard_unlocked.png",
+      "width": 279,
+      "height": 436,
+      "anchorX": 0.515,
+      "anchorY": 0.455,
+      "diamondRxFrac": 0.44,
+      "role": "World 2 unlocked floating obsidian crystal shard"
+    },
+    {
+      "key": "w2_shard_locked",
+      "path": "assets/sprites/world2/sprite_w2_shard_locked.png",
+      "width": 276,
+      "height": 278,
+      "anchorX": 0.4891,
+      "anchorY": 0.24,
+      "diamondRxFrac": 0.4638,
+      "role": "World 2 locked dark floating obsidian crystal shard"
+    }
+  ],
+  "fonts": [
+    {
+      "family": "Orbitron",
+      "path": "assets/fonts/orbitron.ttf",
+      "usage": "Titles, world headers, level numerals, HUD counters"
+    },
+    {
+      "family": "Space Grotesk",
+      "path": "assets/fonts/space_grotesk.ttf",
+      "usage": "Buttons, body copy, dialogs, subtitles"
+    },
+    {
+      "family": "JetBrains Mono",
+      "path": "assets/fonts/jetbrains_mono.ttf",
+      "usage": "Step indices, coordinates, technical badges"
+    }
+  ]
+}

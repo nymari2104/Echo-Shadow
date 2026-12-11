@@ -69,6 +69,8 @@ fun EchoGameScreen(
         context.findActivity()?.let { activity ->
             viewModel.gatherAdConsent(activity)
         }
+        delay(350L)
+        LevelMapAssetCache.prewarmWorld1(context)
     }
 
     DisposableEffect(lifecycleOwner) {

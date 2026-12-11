@@ -1,5 +1,6 @@
 package com.example.core
 
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.random.Random
 
@@ -19,12 +20,14 @@ enum class TrackAxis {
 enum class TrackLinkStyle {
     ENERGY_BEAM,
     HOLO_BRIDGE,
-    STAIRCASE
+    STAIRCASE,
+    WALKWAY
 }
 
 enum class SideMonumentKind {
-    ECHO_BEACON,
-    LOWER_TERRACE
+    RUINED_CRACKED,
+    RUINED_BROKEN,
+    RUINED_CRUMBLED
 }
 
 data class SideMonumentProp(
@@ -72,20 +75,24 @@ data class ProjectedTrackPoint(
 )
 
 /**
- * Deterministic seeded 2-axis 30° isometric lattice generator and 2.5D diagonal camera projector.
- * Every step between consecutive levels and every decorative monument sits strictly on the
- * true isometric grid (gx, gy, elev) with aspect-corrected 2:1 (0.56) diamond alignment.
+ * Deterministic seeded 2-axis isometric lattice generator and 2.5D diagonal camera projector.
+ * Uses a wide, airy 5-right / 2-up-left S-curve rhythm so levels sweep cleanly across the full
+ * widescreen frame from bottom-left to top-right with zero crossing stairs or cramped switchbacks.
  */
 object IsometricTrackGenerator {
 
+    // Exact top-cap diamond pixel aspect ratio matching the isometric pillar sprites
     const val ISO_Y_RATIO: Float = 0.56f
-    const val ELEV_Y_SCALE: Float = 0.44f
-    const val VISIBLE_SPAN: Float = 8.4f
+
+    // Crisp 2.5D diagonal climb slope so both up-right runs and up-left turns visibly ascend
+    const val STEP_Y_RATIO: Float = 0.43f
+    const val ELEV_Y_SCALE: Float = 0.38f
+    const val VISIBLE_SPAN: Float = 10.2f
 
     fun worldX(gx: Int, gy: Int): Float = (gx - gy).toFloat()
 
     fun worldY(gx: Int, gy: Int, elev: Float): Float =
-        -(gx + gy) * ISO_Y_RATIO - elev * ELEV_Y_SCALE
+        -(gx + gy) * STEP_Y_RATIO - elev * ELEV_Y_SCALE
 
     fun generateTrack(worldId: Int, levelCount: Int): DiagonalTrackSpec {
         if (levelCount <= 0) {
@@ -100,23 +107,9 @@ object IsometricTrackGenerator {
         var gy = 0
         var elev = 0f
 
-        // Balanced S-curve 2-axis cadence inspired by the reference architectural silhouette:
-        // Long diagonal ascent along +Axis A, rhythmic 90° isometric turns along +Axis B, and clean return.
-        val turnStepsB = if (worldId == 2) {
-            setOf(6, 7, 12, 13, 17)
-        } else {
-            setOf(6, 7, 13, 14, 18)
-        }
-        val holoBridgeIndices = if (worldId == 2) {
-            setOf(4, 10, 15)
-        } else {
-            setOf(5, 11, 16)
-        }
-        val ladderIndices = if (worldId == 2) {
-            emptySet()
-        } else {
-            setOf(3, 8, 13, 18)
-        }
+        // Livelier meandering zig-zag cadence for both worlds (never 6 pillars in a dead-straight line)
+        val turnStepsB = setOf(3, 6, 10, 11, 15, 18)
+        val ladderIndices = if (worldId == 2) emptySet() else setOf(4, 9, 13, 17)
 
         for (i in 0 until levelCount) {
             val stepAxis: TrackAxis
@@ -126,37 +119,57 @@ object IsometricTrackGenerator {
                 stepAxis = TrackAxis.NONE
                 linkStyle = TrackLinkStyle.ENERGY_BEAM
             } else {
-                val turnUpLeft = i in turnStepsB || (i > 12 && i % 5 == 4 && rng.nextFloat() < 0.25f)
+                val turnUpLeft = i in turnStepsB
                 if (turnUpLeft && !occupied.contains(gx to (gy + 1))) {
                     gy += 1
-                    elev += 0.16f + rng.nextFloat() * 0.04f
+                    elev += if (worldId == 2) {
+                        0.48f + rng.nextFloat() * 0.14f
+                    } else {
+                        0.56f + rng.nextFloat() * 0.04f
+                    }
                     stepAxis = TrackAxis.AXIS_B_UP_LEFT
                 } else {
                     gx += 1
-                    elev += when {
-                        i <= 2 -> 0.02f
-                        i == 3 -> 0.05f
-                        else -> 0.025f + rng.nextFloat() * 0.025f
+                    elev += if (worldId == 2) {
+                        0.06f + rng.nextFloat() * 0.08f
+                    } else {
+                        when {
+                            i <= 4 -> 0.05f
+                            i == 5 -> 0.07f
+                            else -> 0.05f + rng.nextFloat() * 0.02f
+                        }
                     }
                     stepAxis = TrackAxis.AXIS_A_UP_RIGHT
                 }
 
                 linkStyle = if (worldId == 2) {
-                    // World 2 uses only glowing quantum energy beams & translucent holographic bridges (no stone staircases)
-                    if (i in holoBridgeIndices) TrackLinkStyle.HOLO_BRIDGE else TrackLinkStyle.ENERGY_BEAM
+                    // World 2 wide luminous bridges are activated dynamically only when the next level is unlocked
+                    TrackLinkStyle.ENERGY_BEAM
                 } else {
                     when {
-                        i in holoBridgeIndices -> TrackLinkStyle.HOLO_BRIDGE
+                        // True steep 3D steel staircases ONLY on rising +Axis B turns
                         stepAxis == TrackAxis.AXIS_B_UP_LEFT -> TrackLinkStyle.STAIRCASE
-                        i >= 6 -> TrackLinkStyle.STAIRCASE
+                        // Sleek low-profile steel walkways on upper +Axis A stretches
+                        i >= 8 -> TrackLinkStyle.WALKWAY
                         else -> TrackLinkStyle.ENERGY_BEAM
                     }
                 }
             }
 
             occupied.add(gx to gy)
-            val wx = worldX(gx, gy)
-            val wy = worldY(gx, gy, elev)
+            // Subtle zero-gravity lateral & vertical wave on World 2 islands for organic cosmic flow
+            val w2WaveX = if (worldId == 2 && i > 0) {
+                kotlin.math.sin(i * 1.15 + 0.55).toFloat() * 0.17f
+            } else {
+                0f
+            }
+            val w2WaveY = if (worldId == 2) {
+                kotlin.math.sin(i * 1.55).toFloat() * 0.22f
+            } else {
+                0f
+            }
+            val wx = worldX(gx, gy) + w2WaveX
+            val wy = worldY(gx, gy, elev) + w2WaveY
 
             nodes.add(
                 DiagonalTrackNode(
@@ -174,58 +187,78 @@ object IsometricTrackGenerator {
             )
         }
 
-        // Collision-free decorative architectural side-monuments on key milestone pillars (World 1)
+        // Organic collision-free ruined & cracked ancient stone pillars scattered near World 1's path
         val sideMonuments = ArrayList<SideMonumentProp>()
         if (worldId == 1) {
-            val milestoneAnchors = listOf(3, 10, 16)
-            for (anchorIdx in milestoneAnchors) {
-                val anchor = nodes.getOrNull(anchorIdx) ?: continue
+            fun hasClearVisualSpace(candWx: Float, candWy: Float): Boolean {
+                return nodes.none { n ->
+                    abs(candWx - n.wx) < 1.05f && abs(candWy - n.wy) < 1.05f
+                } && sideMonuments.none { m ->
+                    abs(candWx - m.wx) < 1.35f && abs(candWy - m.wy) < 1.25f
+                }
+            }
 
-                // Tall pale-stone Echo Beacon crowned with a glowing cyan cube on +Axis B (up-left)
-                val beaconCell = anchor.gx to (anchor.gy + 1)
-                if (beaconCell !in occupied) {
-                    occupied.add(beaconCell)
-                    val bElev = anchor.elev + 0.56f
-                    sideMonuments.add(
-                        SideMonumentProp(
-                            anchorNodeIndex = anchorIdx,
-                            kind = SideMonumentKind.ECHO_BEACON,
-                            gx = beaconCell.first,
-                            gy = beaconCell.second,
-                            elev = bElev,
-                            wx = worldX(beaconCell.first, beaconCell.second),
-                            wy = worldY(beaconCell.first, beaconCell.second, bElev),
-                            spinePos = anchor.spinePos - 0.15f,
-                            axisFromAnchor = TrackAxis.AXIS_B_UP_LEFT
-                        )
-                    )
+            val ruinKinds = SideMonumentKind.entries
+            val scatterAnchors = listOf(1, 4, 6, 8, 11, 14, 16, 18)
+            val candidateOffsets = listOf(
+                Triple(0, 1, TrackAxis.AXIS_B_UP_LEFT),
+                Triple(0, -1, TrackAxis.AXIS_B_DOWN_RIGHT),
+                Triple(-1, 1, TrackAxis.AXIS_B_UP_LEFT),
+                Triple(1, -1, TrackAxis.AXIS_B_DOWN_RIGHT)
+            )
+
+            var lastKindIdx = -1
+            for ((slotIdx, anchorIdx) in scatterAnchors.withIndex()) {
+                val anchor = nodes.getOrNull(anchorIdx) ?: continue
+                // Alternate preferred upper-left / lower-right flank with seeded variety
+                val preferredOrder = if ((slotIdx + rng.nextInt(2)) % 2 == 0) {
+                    candidateOffsets
+                } else {
+                    listOf(candidateOffsets[1], candidateOffsets[0], candidateOffsets[3], candidateOffsets[2])
                 }
 
-                // Complementary lower foreground white terrace pillar descending along -Axis B (down-right)
-                if (anchorIdx == 3 || anchorIdx == 10) {
-                    val terraceCell = anchor.gx to (anchor.gy - 1)
-                    if (terraceCell !in occupied) {
-                        occupied.add(terraceCell)
-                        val tElev = anchor.elev - 0.62f
+                for ((dxCell, dyCell, axisDir) in preferredOrder) {
+                    val cell = (anchor.gx + dxCell) to (anchor.gy + dyCell)
+                    if (cell in occupied) continue
+                    val elevOffset = if (dyCell > 0) {
+                        0.15f + rng.nextFloat() * 0.45f
+                    } else {
+                        -0.65f + rng.nextFloat() * 0.40f
+                    }
+                    val rElev = anchor.elev + elevOffset
+                    val jitterWx = (rng.nextFloat() - 0.5f) * 0.24f
+                    val jitterWy = (rng.nextFloat() - 0.5f) * 0.16f
+                    val rWx = worldX(cell.first, cell.second) + jitterWx
+                    val rWy = worldY(cell.first, cell.second, rElev) + jitterWy
+
+                    if (hasClearVisualSpace(rWx, rWy)) {
+                        occupied.add(cell)
+                        var kindIdx = rng.nextInt(ruinKinds.size)
+                        if (kindIdx == lastKindIdx) {
+                            kindIdx = (kindIdx + 1) % ruinKinds.size
+                        }
+                        lastKindIdx = kindIdx
                         sideMonuments.add(
                             SideMonumentProp(
                                 anchorNodeIndex = anchorIdx,
-                                kind = SideMonumentKind.LOWER_TERRACE,
-                                gx = terraceCell.first,
-                                gy = terraceCell.second,
-                                elev = tElev,
-                                wx = worldX(terraceCell.first, terraceCell.second),
-                                wy = worldY(terraceCell.first, terraceCell.second, tElev),
-                                spinePos = anchor.spinePos + 0.15f,
-                                axisFromAnchor = TrackAxis.AXIS_B_DOWN_RIGHT
+                                kind = ruinKinds[kindIdx],
+                                gx = cell.first,
+                                gy = cell.second,
+                                elev = rElev,
+                                wx = rWx,
+                                wy = rWy,
+                                spinePos = (anchor.spinePos + if (dyCell > 0) -0.18f else 0.22f)
+                                    .coerceIn(0f, (levelCount - 1).toFloat()),
+                                axisFromAnchor = axisDir
                             )
                         )
+                        break
                     }
                 }
             }
         }
 
-        // Rolling 5-node smoothed spine curve so camera pans silky-smoothly around 90° isometric turns
+        // Rolling 5-node smoothed spine curve so camera pans silky-smoothly around 90° turns
         val smoothedWx = List(nodes.size) { i ->
             var sum = 0f
             var weightSum = 0f
@@ -270,7 +303,8 @@ object IsometricTrackGenerator {
     }
 
     /**
-     * Computes ideal cameraPos so a target level sits in the lower-mid focus sweet spot.
+     * Computes ideal cameraPos so a target level sits comfortably in the lower-mid focus sweet spot
+     * while showing the sweeping diagonal path across the full screen width.
      */
     fun focusCameraPosForNode(
         track: DiagonalTrackSpec,
@@ -278,8 +312,8 @@ object IsometricTrackGenerator {
     ): Float {
         val node = track.nodes.getOrNull(indexInWorld) ?: return 0f
         val desiredT = when {
-            indexInWorld <= 3 -> 0.08f + indexInWorld * 0.09f
-            indexInWorld >= track.nodes.lastIndex - 1 -> 0.72f
+            indexInWorld <= 3 -> 0.05f + indexInWorld * 0.10f
+            indexInWorld >= track.nodes.lastIndex - 2 -> 0.74f
             else -> 0.42f
         }
         return (node.spinePos - VISIBLE_SPAN * desiredT).coerceIn(0f, track.maxCameraPos)
@@ -293,7 +327,7 @@ object IsometricTrackGenerator {
         cameraPos: Float
     ): Pair<Float, Float> {
         if (track.nodes.isEmpty()) return 0f to 0f
-        val focusIndex = (cameraPos + VISIBLE_SPAN * 0.44f).coerceIn(0f, track.nodes.lastIndex.toFloat())
+        val focusIndex = (cameraPos + VISIBLE_SPAN * 0.42f).coerceIn(0f, track.nodes.lastIndex.toFloat())
         val lo = floor(focusIndex).toInt().coerceIn(0, track.nodes.lastIndex)
         val hi = (lo + 1).coerceAtMost(track.nodes.lastIndex)
         val frac = (focusIndex - lo).coerceIn(0f, 1f)
@@ -304,8 +338,8 @@ object IsometricTrackGenerator {
 
     /**
      * Projects any rigid isometric world coordinate (wx, wy, spinePos) into normalized screen
-     * space [0..1] with aspect-corrected true 30° isometric parallelism, gentle foreground-to-horizon
-     * perspective scaling, and Smart Dual-End Mist Fade.
+     * space [0..1] with balanced widescreen horizontal sweep, foreground-to-horizon perspective
+     * scaling, and Smart Dual-End Mist Fade.
      */
     fun projectPoint(
         wx: Float,
@@ -318,17 +352,22 @@ object IsometricTrackGenerator {
         val safeAspect = viewportAspect.coerceIn(1.1f, 2.8f)
         val (camWx, camWy) = sampleCameraWorldFocus(track, cameraPos)
 
-        // Exact aspect-corrected unit steps so |Δpy / Δpx| == ISO_Y_RATIO (0.56) and 8-9 levels fit cleanly clear of HUD!
-        val unitXFrac = minOf(0.076f, 0.140f / (safeAspect * ISO_Y_RATIO))
-        val unitYFrac = unitXFrac * safeAspect
-
-        val dx = wx - camWx
-        val dy = wy - camWy
-        val xFraction = 0.50f + dx * unitXFrac
-        val yFraction = 0.53f + dy * unitYFrac
+        // Balanced widescreen horizontal sweep paired with crisp 2.5D vertical ascent
+        val unitXFrac = (0.088f + (safeAspect - 1.78f).coerceIn(-0.35f, 0.55f) * 0.007f).coerceIn(0.080f, 0.092f)
+        val unitYFrac = minOf(unitXFrac * safeAspect * 0.86f, 0.156f)
 
         val t = (spinePos - cameraPos) / VISIBLE_SPAN
-        val perspectiveScale = (1.06f - t.coerceIn(-0.18f, 1.18f) * 0.24f).coerceIn(0.76f, 1.10f)
+        val clampedT = t.coerceIn(-0.20f, 1.20f)
+
+        // Subtle foreground expansion & distant horizon compression so 10 levels read effortlessly
+        val depthSpacing = (1.07f - clampedT * 0.23f).coerceIn(0.78f, 1.11f)
+        val dx = (wx - camWx) * depthSpacing
+        val dy = (wy - camWy) * depthSpacing
+
+        val xFraction = 0.58f + dx * unitXFrac
+        val yFraction = 0.48f + dy * unitYFrac
+
+        val perspectiveScale = (1.08f - clampedT * 0.34f).coerceIn(0.68f, 1.12f)
         val edgeAlpha = computeDualEndEdgeAlpha(t, cameraPos, track.maxCameraPos)
 
         return ProjectedTrackPoint(

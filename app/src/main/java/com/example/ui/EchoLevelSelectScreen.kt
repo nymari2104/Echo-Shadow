@@ -3,10 +3,16 @@ package com.example.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -61,6 +68,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -115,6 +123,10 @@ fun EchoLevelSelectScreen(
     val activeLevel = levels.getOrNull(currentLevelIndex)
     var selectedWorldId by remember(activeLevel?.worldId) {
         mutableIntStateOf(activeLevel?.worldId ?: 1)
+    }
+
+    val levelGlobalIndexById = remember(levels) {
+        levels.mapIndexed { idx, level -> level.id to idx }.toMap()
     }
 
     val worldLevels = remember(levels, selectedWorldId) {
@@ -228,10 +240,21 @@ fun EchoLevelSelectScreen(
             0f
         }
 
+        val floatTransition = rememberInfiniteTransition(label = "worldIslandFloat")
+        val floatPhase by floatTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "islandBobPhase"
+        )
+
         // Project all 20 nodes live onto the true 30° isometric lattice for current cameraPos
         val renderedNodes = worldLevels.mapIndexed { idxInWorld, level ->
             val trackNode = track.nodes[idxInWorld]
-            val globalIdx = levels.indexOfFirst { it.id == level.id }
+            val globalIdx = levelGlobalIndexById[level.id] ?: -1
             val isUnlocked = LevelProgression.isLevelUnlocked(globalIdx, levels, completedLevelIds)
             val isCompleted = level.id in completedLevelIds
             val isSelected = isUnlocked && globalIdx == previewGlobalIndex
@@ -307,6 +330,7 @@ fun EchoLevelSelectScreen(
                 renderedNodes = renderedNodes,
                 cameraPos = currentCameraPos,
                 scrollFraction = scrollFraction,
+                floatPhase = floatPhase,
                 shakingLevelId = shakingLevelId,
                 shakeOffsetPx = shakeAnim.value,
                 modifier = Modifier.fillMaxSize()
@@ -323,22 +347,28 @@ fun EchoLevelSelectScreen(
                 if (alpha < 0.20f) return@forEach
 
                 val level = worldLevels[node.indexInWorld]
-                val globalIdx = remember(levels, level.id) {
-                    levels.indexOfFirst { it.id == level.id }
-                }
+                val globalIdx = levelGlobalIndexById[level.id] ?: -1
                 val isLocked = node.state == MapNodeVisualState.LOCKED
                 val isSelected = node.state == MapNodeVisualState.SELECTED
                 val isCompleted = node.state == MapNodeVisualState.COMPLETED
-                val isBrightCap = isSelected || isCompleted
+                val isBrightCap = isSelected || isCompleted ||
+                    (selectedWorldId == 1 && node.state == MapNodeVisualState.UNLOCKED)
                 val dxShake = if (level.id == shakingLevelId) shakeAnim.value else 0f
+                val dyBob = world2IslandBobOffsetPx(
+                    worldId = selectedWorldId,
+                    indexInWorld = node.indexInWorld,
+                    floatPhase = floatPhase,
+                    viewportHeightPx = viewportHeightPx,
+                    perspectiveScale = node.projected.perspectiveScale
+                )
 
                 val offsetX = (viewportWidthPx * node.projected.xFraction + dxShake - hitHalfWPx).roundToInt()
-                val offsetY = (viewportHeightPx * node.projected.yFraction - hitHalfHPx).roundToInt()
+                val offsetY = (viewportHeightPx * node.projected.yFraction + dyBob - hitHalfHPx).roundToInt()
 
                 val numberColor = when (node.state) {
                     MapNodeVisualState.SELECTED -> if (selectedWorldId == 2) Color(0xFF281402) else Color(0xFF041A29)
                     MapNodeVisualState.COMPLETED -> Color(0xFF032126)
-                    MapNodeVisualState.UNLOCKED -> Color(0xFFF2F8FF)
+                    MapNodeVisualState.UNLOCKED -> if (selectedWorldId == 1) Color(0xFF0A1D33) else Color(0xFFF2F8FF)
                     MapNodeVisualState.LOCKED -> if (selectedWorldId == 2) Color(0xFFC8B8F0) else Color(0xFFC2D4F0)
                 }
                 val interactionSource = remember(level.id) { MutableInteractionSource() }
@@ -877,16 +907,31 @@ private fun WorldProgressCapsule(
             }
             .padding(horizontal = 12.dp, vertical = 9.dp)
     ) {
+        val appContext = LocalContext.current.applicationContext
+        val starBitmap by produceState(initialValue = LevelMapAssetCache.peekSharedCrests()?.star, appContext) {
+            if (value == null) {
+                value = LevelMapAssetCache.getSharedCrests(appContext).star
+            }
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Star,
-                contentDescription = null,
-                tint = Color(0xFFFFD166),
-                modifier = Modifier.size(16.dp)
-            )
+            val cachedStar = starBitmap
+            if (cachedStar != null) {
+                Image(
+                    bitmap = cachedStar,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Star,
+                    contentDescription = null,
+                    tint = Color(0xFFFFD166),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
             Text(
                 text = "$completed / $total $unitLabel",
                 fontFamily = OrbitronFamily,
